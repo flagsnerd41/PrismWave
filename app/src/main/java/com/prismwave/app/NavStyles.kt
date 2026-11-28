@@ -214,7 +214,8 @@ fun AppleNavBar(s: AppState) {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(29.dp))
-                                .softClick { goTo(s, t.screen) },
+                                .softClick { goTo(s, t.screen) }
+                                .glassBleed(if (sel) 0f else 0.9f, 0.55f),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -228,7 +229,7 @@ fun AppleNavBar(s: AppState) {
         LiquidGlass(s.glassAlpha(), Modifier.size(68.dp), 34.dp) {
             val sbg by animateColorAsState(if (searchSel) s.accent.copy(alpha = 0.24f) else Color.Transparent, tween(250), label = "apsbg")
             Box(
-                Modifier.fillMaxSize().background(sbg).softClick { goTo(s, Screen.Search) },
+                Modifier.fillMaxSize().background(sbg).softClick { goTo(s, Screen.Search) }.glassBleed(if (searchSel) 0f else 0.9f, 0.55f),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.Search, contentDescription = null, tint = if (searchSel) s.accent else Color.White, modifier = Modifier.size(28.dp).liquidGlyph())
