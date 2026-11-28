@@ -118,6 +118,7 @@ fun LyricsScreen(s: AppState) {
     LyricsPrefs.init(ctx)
     val reduce = s.reduceMotion
     val art = rememberArtColor(song)
+    androidx.compose.runtime.SideEffect { AppleLook.lyric = if (IconStyle.apple) AppleLook.lyricColor(art) else null }
     val topC by animateColorAsState(lerp(art, Night, 0.80f), tween(700), label = "lyTop")
     val botC by animateColorAsState(lerp(art, Color.Black, 0.30f), tween(700), label = "lyBot")
     var lines by remember(song.id) { mutableStateOf<List<LyricLine>>(emptyList()) }
@@ -285,7 +286,7 @@ fun LyricsScreen(s: AppState) {
                     )
                     Text(
                         song.artist,
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = if (IconStyle.apple) appleSoft(art, 0.85f) else Color.White.copy(alpha = 0.7f),
                         fontSize = 14.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -496,7 +497,8 @@ fun LyricText(
     lineHeight: androidx.compose.ui.unit.TextUnit,
     center: Boolean
 ) {
-    val dim = Color.White.copy(alpha = 0.45f)
+    val tint = AppleLook.lyric
+    val dim = (tint ?: Color.White).copy(alpha = 0.45f)
     val body = if (!on) {
         buildAnnotatedString { append(text) }
     } else {
@@ -519,7 +521,7 @@ fun LyricText(
     }
     Text(
         body,
-        color = Color.White,
+        color = if (on) Color.White else (tint ?: Color.White),
         fontFamily = PrismFont,
         fontSize = fontSize,
         lineHeight = lineHeight,

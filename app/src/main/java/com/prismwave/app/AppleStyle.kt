@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -81,8 +83,26 @@ object IconStyle {
 private val AppleOrange = Color(0xFFFF8A3D)
 private val AppleYellow = Color(0xFFFFE066)
 
+/** the cover color made lively (never muddy or gray), the base of every Apple tint */
+fun appleBase(art: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(art.toArgb(), hsv)
+    hsv[1] = (hsv[1] * 1.12f).coerceAtMost(1f)
+    hsv[2] = hsv[2].coerceAtLeast(0.62f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
 /** soft cover-tinted white, for icons */
-fun appleTint(art: Color, amount: Float = 0.3f): Color = lerp(Color.White, lerp(art, AppleOrange, 0.35f), amount)
+fun appleTint(art: Color, amount: Float = 0.3f): Color = lerp(Color.White, appleBase(art), amount)
+
+/** a light, see-through tint of the cover color: artist name, times, dim icons */
+fun appleSoft(art: Color, alpha: Float): Color = lerp(appleBase(art), Color.White, 0.42f).copy(alpha = alpha)
+
+/** the color of the lines that are not sung yet in the lyrics (null = normal white) */
+object AppleLook {
+    var lyric: Color? by mutableStateOf(null)
+    fun lyricColor(art: Color): Color = lerp(appleBase(art), Color.White, 0.30f)
+}
 
 // ------------------------------------------------------------ progress bar (thick pill, orange to yellow, tiny dot)
 
@@ -90,8 +110,10 @@ fun appleTint(art: Color, amount: Float = 0.3f): Color = lerp(Color.White, lerp(
 fun AppleSeek(s: AppState, total: Float, art: Color, modifier: Modifier = Modifier) {
     var dragging by remember { mutableStateOf(false) }
     val max = total.coerceAtLeast(1f)
-    val start = lerp(art, AppleOrange, 0.55f)
-    val end = lerp(art, AppleYellow, 0.8f)
+    val base = appleBase(art)
+    val start = lerp(base, Color.White, 0.30f)
+    val end = lerp(base, Color.White, 0.72f)
+    val track = lerp(base, Color.Black, 0.45f).copy(alpha = 0.55f)
     Box(
         modifier
             .fillMaxWidth()
@@ -114,7 +136,7 @@ fun AppleSeek(s: AppState, total: Float, art: Color, modifier: Modifier = Modifi
             val frac = (s.position / max).coerceIn(0f, 1f)
             val h = (if (dragging) 15.dp else 11.dp).toPx()
             val top = (size.height - h) / 2f
-            drawRoundRect(Color.White.copy(alpha = 0.2f), Offset(0f, top), Size(size.width, h), CornerRadius(h / 2f))
+            drawRoundRect(track, Offset(0f, top), Size(size.width, h), CornerRadius(h / 2f))
             val w = (size.width * frac).coerceAtLeast(h)
             drawRoundRect(
                 Brush.horizontalGradient(listOf(start, end), 0f, w.coerceAtLeast(1f)),
@@ -131,10 +153,16 @@ fun AppleSeek(s: AppState, total: Float, art: Color, modifier: Modifier = Modifi
 fun AppleTimeLabels(s: AppState, total: Float, art: Color) {
     val pos = s.position.coerceIn(0f, total)
     val badge = s.current?.let { StreamMeta.byUrl[it.url] }
-    val c = appleTint(art, 0.45f).copy(alpha = 0.85f)
+    val c = appleSoft(art, 0.8f)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(fmt(pos.toInt()), color = c, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        if (badge != null) Text(badge, color = c.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (badge != null) Text(
+            badge, color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(appleBase(art).copy(alpha = 0.22f))
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        )
         Text("-" + fmt((total - pos).toInt()), color = c, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -184,8 +212,8 @@ fun AppleTransportRow(s: AppState, side: Dp, big: Dp) {
 fun AppleBottomIcons(s: AppState, onAdd: () -> Unit, onSleep: () -> Unit) {
     val song = s.current
     val art = if (song != null) rememberArtColor(song) else Color.White
-    val soft = appleTint(art, 0.4f).copy(alpha = 0.7f)
-    val on = lerp(AppleYellow, art, 0.2f)
+    val soft = appleSoft(art, 0.75f)
+    val on = Color.White
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -202,8 +230,8 @@ fun AppleBottomIcons(s: AppState, onAdd: () -> Unit, onSleep: () -> Unit) {
 /** the round bordered star and more buttons of the Apple Music title row */
 fun Modifier.appleRound(art: Color): Modifier =
     this.clip(CircleShape)
-        .background(lerp(art, AppleOrange, 0.3f).copy(alpha = 0.38f))
-        .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)), CircleShape)
+        .background(appleBase(art).copy(alpha = 0.34f))
+        .border(BorderStroke(1.dp, appleSoft(art, 0.30f)), CircleShape)
 
 // ------------------------------------------------------------ soft color glow behind the controls
 

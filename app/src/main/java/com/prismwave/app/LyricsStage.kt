@@ -142,6 +142,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
     val density = LocalDensity.current
     val artRaw = rememberArtColor(song)
     val art by animateColorAsState(artRaw, tween(700), label = "stageArt")
+    androidx.compose.runtime.SideEffect { AppleLook.lyric = if (IconStyle.apple) AppleLook.lyricColor(art) else null }
     var lines by remember(song.id) { mutableStateOf<List<LyricLine>>(emptyList()) }
     var loaded by remember(song.id) { mutableStateOf(false) }
     LaunchedEffect(song.id) {
@@ -412,7 +413,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                 )
                 Text(
                     song.artist,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = if (IconStyle.apple) appleSoft(art, 0.85f) else Color.White.copy(alpha = 0.7f),
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -670,7 +671,7 @@ private fun BounceText(
         words.forEachIndexed { i, w ->
             Text(
                 if (i < words.lastIndex) w + " " else w,
-                color = Color.White,
+                color = if (lit) Color.White else (AppleLook.lyric ?: Color.White),
                 fontFamily = PrismFont,
                 fontSize = fontSize,
                 lineHeight = lineHeight,
@@ -730,7 +731,7 @@ private fun HalfLyrics(lines: List<LyricLine>, idx: Int, still: Boolean) {
             val canBlur = android.os.Build.VERSION.SDK_INT >= 31
             Text(
                 ln.text.ifEmpty { "..." },
-                color = Color.White,
+                color = if (k <= 0) Color.White else (AppleLook.lyric ?: Color.White),
                 fontFamily = PrismFont,
                 fontSize = 28.sp,
                 lineHeight = 36.sp,

@@ -149,7 +149,8 @@ fun WordLyricText(
     center: Boolean
 ) {
     val words = line.words
-    val dim = Color.White.copy(alpha = 0.38f)
+    val tint = AppleLook.lyric
+    val dim = (tint ?: Color.White).copy(alpha = 0.38f)
     val body = if (!on || words == null) {
         buildAnnotatedString { append(line.text) }
     } else {
@@ -172,7 +173,7 @@ fun WordLyricText(
     }
     Text(
         body,
-        color = Color.White,
+        color = if (on) Color.White else (tint ?: Color.White),
         fontFamily = PrismFont,
         fontSize = fontSize,
         lineHeight = lineHeight,

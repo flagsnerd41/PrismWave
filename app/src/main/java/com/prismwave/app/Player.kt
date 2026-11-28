@@ -778,9 +778,10 @@ private fun TitleRow(
                     }
                     .basicMarquee()
             )
+            val artistTint = if (IconStyle.apple) appleSoft(rememberArtColor(song), 0.8f) else null
             Text(
                 if (s.status.isNotEmpty()) s.status else song.artist,
-                color = Color.White.copy(alpha = 0.65f),
+                color = artistTint ?: Color.White.copy(alpha = 0.65f),
                 fontSize = artistSize,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
