@@ -113,7 +113,7 @@ fun Modifier.glassBleed(tint: Float = 0.9f, glow: Float = 0.55f): Modifier = com
                 val pad = 16.dp.toPx()
                 if (!cache.glowInit) {
                     cache.glowInit = true
-                    glowLayer.compositingStrategy = CompositingStrategy.Offscreen
+                    glowLayer.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
                     glowLayer.renderEffect = BlurEffect(BLUR, BLUR, TileMode.Clamp)
                     glowLayer.colorFilter = SATURATE
                     glowLayer.blendMode = BlendMode.Screen
@@ -136,7 +136,7 @@ fun Modifier.glassBleed(tint: Float = 0.9f, glow: Float = 0.55f): Modifier = com
                 val pad = 16.dp.toPx()
                 if (!cache.tintInit) {
                     cache.tintInit = true
-                    tintLayer.compositingStrategy = CompositingStrategy.Offscreen
+                    tintLayer.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
                     tintLayer.renderEffect = BlurEffect(BLUR, BLUR, TileMode.Clamp)
                     tintLayer.colorFilter = CHROMA
                     // SrcAtop = only paints where the icon / text already has pixels
