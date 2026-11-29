@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -302,7 +303,7 @@ private fun MoodCard(c: MoodApi.Cat, modifier: Modifier) {
     val cover = MoodApi.covers[c.params]
     Box(
         modifier
-            .height(112.dp)
+            .height(120.dp)
             .clip(RoundedCornerShape(30.dp))
             .background(Brush.horizontalGradient(listOf(lerp(c.color, Night, 0.45f), c.color)))
             .softClick { MoodNav.cat = c }
@@ -310,18 +311,19 @@ private fun MoodCard(c: MoodApi.Cat, modifier: Modifier) {
         Text(
             c.name,
             color = Color.White,
-            fontSize = 21.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 18.dp).fillMaxWidth(0.5f)
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 14.dp, end = 10.dp).fillMaxWidth()
         )
         Box(
             Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 14.dp)
-                .size(86.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .align(Alignment.BottomEnd)
+                .padding(end = 12.dp, bottom = 10.dp)
+                .size(62.dp)
+                .graphicsLayer { rotationZ = 8f }
+                .clip(RoundedCornerShape(18.dp))
                 .background(Color.White.copy(alpha = 0.14f))
         ) {
             if (cover != null) {
