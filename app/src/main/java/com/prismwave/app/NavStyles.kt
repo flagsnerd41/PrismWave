@@ -219,7 +219,7 @@ fun AppleNavBar(s: AppState) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            LiveNavIcon(tabs.indexOf(t), sel, fg)
+                            AppleIcon(tabs.indexOf(t), sel, fg)
                             Text(t.label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         }
                     }
@@ -232,7 +232,7 @@ fun AppleNavBar(s: AppState) {
                 Modifier.fillMaxSize().background(sbg).softClick { goTo(s, Screen.Search) }.glassBleed(if (searchSel) 0f else 0.9f, 0.55f),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Search, contentDescription = null, tint = if (searchSel) s.accent else Color.White, modifier = Modifier.size(28.dp).liquidGlyph())
+                AppleIcon(3, searchSel, if (searchSel) s.accent else Color.White, 28.dp)
             }
         }
     }

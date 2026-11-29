@@ -431,6 +431,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
         }
 
         // 5. the full lyrics
+        val ctl = rememberLyricsControlFade(fullVisible)
         if (fullVisible) {
             Column(
                 Modifier
@@ -441,6 +442,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                         translationY = (1f - m) * 0.2f * size.height
                     }
                     .navigationBarsPadding()
+                    .lyricsIdleWatch(ctl)
             ) {
                 Spacer(Modifier.height(with(density) { (smallTop + smallSize + 8f * dp).toDp() }))
                 if (tune) {
@@ -585,7 +587,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                         }
                     }
                 }
-                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                Column(Modifier.fillMaxWidth().lyricsControlsFade(ctl).padding(horizontal = 24.dp, vertical = 8.dp)) {
                     SeekBar({ s.position }, total, { s.seekTo(it) }, Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(fmt(s.position.toInt()), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)

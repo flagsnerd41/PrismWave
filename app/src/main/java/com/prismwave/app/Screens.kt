@@ -2334,6 +2334,7 @@ fun HomeScreen(s: AppState) {
             )
         ) {
             item { Spacer(Modifier.height(PinnedHeaderHeight)) }
+            if (history.isNotEmpty()) item { PickUpSection(s, history) }
             if (heroList != null || ytList == null) {
                 item {
                     HomeSection(

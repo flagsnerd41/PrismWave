@@ -332,7 +332,7 @@ fun Main(s: AppState) {
                 verticalArrangement = Arrangement.spacedBy(NavPrefs.gap())
             ) {
                 NavCatScene(s)
-                MiniPlayer(s)
+                MiniPlayerHold(s)
                 DockNav(s)
             }
             BackHandler(enabled = s.screen != Screen.Home || s.libraryOpen != null || s.openPlaylist != null) {
@@ -407,6 +407,7 @@ fun Main(s: AppState) {
             }
             }
             CoverFlight(s)
+            HoldCardHost(s)
             PagesHost(s)
             VideoWarmup(s)
             ScrobbleWatcher(s)
