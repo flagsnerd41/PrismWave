@@ -333,7 +333,11 @@ fun Main(s: AppState) {
             ) {
                 NavCatScene(s)
                 MiniPlayerHold(s)
-                DockNav(s)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !(s.screen == Screen.Settings || s.openPlaylist != null),
+                    enter = fadeIn(tween(200)),
+                    exit = fadeOut(tween(200))
+                ) { DockNav(s) }
             }
             BackHandler(enabled = s.screen != Screen.Home || s.libraryOpen != null || s.openPlaylist != null) {
                 when {

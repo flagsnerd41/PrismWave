@@ -4,6 +4,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -242,7 +243,15 @@ fun PlaylistScreen2(s: AppState, id: String) {
     var menu by remember { mutableStateOf(false) }
     val first = pl.songs.firstOrNull()
     val art = if (first != null) rememberArtColor(first) else s.accent
-    val bg by animateColorAsState(lerp(Night, art, 0.16f), tween(600), label = "plbg")
+    // the page takes the vibrant color of the first song's cover (a dark rich brown for a brown cover)
+    val vib = remember(art) {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(art.toArgb(), hsv)
+        hsv[1] = (hsv[1] * 1.25f + 0.15f).coerceIn(0.45f, 0.9f)
+        hsv[2] = 0.36f
+        Color(android.graphics.Color.HSVToColor(hsv))
+    }
+    val bg by animateColorAsState(vib, tween(600), label = "plbg")
     val allDown = pl.songs.isNotEmpty() && pl.songs.all { DownloadStore.isDownloaded(it) }
     val busy = pl.songs.any { DownloadStore.progress.containsKey(it.id) }
     val statusPad = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -301,15 +310,15 @@ fun PlaylistScreen2(s: AppState, id: String) {
                                     drawRect(
                                         Brush.verticalGradient(
                                             0f to Color.Transparent,
-                                            0.40f to Color.Transparent,
-                                            0.72f to Color.Black,
+                                            0.30f to Color.Transparent,
+                                            0.60f to Color.Black,
                                             1f to Color.Black
                                         ),
                                         blendMode = BlendMode.DstIn
                                     )
                                 }
                         ) {
-                            Cover(first, Modifier.fillMaxSize().blur(38.dp), 0.dp, 120.sp, quality = 600)
+                            Cover(first, Modifier.fillMaxSize().blur(60.dp), 0.dp, 120.sp, quality = 600)
                         }
                     } else {
                         Box(Modifier.fillMaxSize().background(CardBg2))
@@ -320,9 +329,9 @@ fun PlaylistScreen2(s: AppState, id: String) {
                             Brush.verticalGradient(
                                 0f to Color.Black.copy(alpha = 0.45f),
                                 0.22f to Color.Transparent,
-                                0.45f to Color.Transparent,
-                                0.78f to bg.copy(alpha = 0.70f),
-                                1f to bg
+                                0.55f to Color.Transparent,
+                                0.88f to bg.copy(alpha = 0.30f),
+                                1f to bg.copy(alpha = 0.85f)
                             )
                         )
                     )
