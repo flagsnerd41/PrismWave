@@ -109,6 +109,8 @@ object GlassIcons {
  * behind it under a white tint, so it reads as a white icon with blur inside. It moves with the content, so the colors change live.
  */
 fun Modifier.liquidGlyph(blur: Dp = 0.dp, glow: Color? = null): Modifier = composed {
+    // icon blur removed: it made weak phones lag
+    if (true) return@composed this
     val backdrop = LocalBackdrop.current
     val canBlur = Build.VERSION.SDK_INT >= 31
     // the overlap look only works on the liquid glass bar
@@ -171,12 +173,13 @@ class IosItem(val icon: androidx.compose.ui.graphics.vector.ImageVector, val lab
 
 @Composable
 private fun IosGroup(content: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = 0.10f))
-    ) { content() }
+    Column(Modifier.fillMaxWidth()) { content() }
+}
+
+// one thin line between the parts: the menu is a single connected card, not separate tiles
+@Composable
+private fun IosDivider() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(0.5.dp).background(Color.White.copy(alpha = 0.18f)))
 }
 
 @Composable
@@ -199,7 +202,7 @@ private fun IosList(items: List<IosItem>) {
     IosGroup {
         items.forEachIndexed { i, it ->
             Row(
-                Modifier.fillMaxWidth().softClick(it.run).padding(horizontal = 14.dp, vertical = 11.dp),
+                Modifier.fillMaxWidth().softClick(it.run).padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(it.icon, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(19.dp))
@@ -260,8 +263,8 @@ fun IosMenuBody(
             }
         }
     }
-    if (showVolume) Step(1) { volume() }
-    Step(2) { IosList(library) }
-    Step(3) { IosList(more) }
-    Step(4) { IosList(tools) }
+    if (showVolume) Step(1) { Column { IosDivider(); volume() } }
+    Step(2) { Column { IosDivider(); IosList(library) } }
+    Step(3) { Column { IosDivider(); IosList(more) } }
+    Step(4) { Column { IosDivider(); IosList(tools) } }
 }

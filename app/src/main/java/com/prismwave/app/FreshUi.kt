@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -319,8 +320,8 @@ fun PlaylistScreen2(s: AppState, id: String) {
                             Brush.verticalGradient(
                                 0f to Color.Black.copy(alpha = 0.45f),
                                 0.22f to Color.Transparent,
-                                0.50f to Color.Transparent,
-                                0.80f to bg.copy(alpha = 0.55f),
+                                0.45f to Color.Transparent,
+                                0.78f to bg.copy(alpha = 0.70f),
                                 1f to bg
                             )
                         )
@@ -337,11 +338,11 @@ fun PlaylistScreen2(s: AppState, id: String) {
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        PlEnter(90, -60f, 0f) {
+                        PlEnter(90, 0f, 24f) {
                             Text(
                                 pl.name,
                                 color = Color.White,
-                                fontSize = 34.sp,
+                                fontSize = 30.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
                                 maxLines = 2,
@@ -349,74 +350,101 @@ fun PlaylistScreen2(s: AppState, id: String) {
                                 modifier = Modifier.padding(horizontal = 28.dp)
                             )
                         }
-                        PlEnter(170, -40f, 0f) {
+                        PlEnter(150, 0f, 24f) {
                             Text(
-                                pl.songs.size.toString() + " tracks  \u2022  " + fmt(pl.songs.sumOf { it.seconds }),
-                                color = Color.White.copy(alpha = 0.75f),
-                                fontSize = 16.sp,
-                                modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
+                                pl.songs.size.toString() + " songs  \u2022  " + fmt(pl.songs.sumOf { it.seconds }),
+                                color = Color.White.copy(alpha = 0.7f),
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
                             )
                         }
-                        // custom order lock, shuffle, big Play pill, download
-                        PlEnter(240, 0f, 40f) {
-                Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.Center,
+                        // small lock on the left, big round play in the middle, small shuffle on the right (like the Apple Music page)
+                        PlEnter(210, 0f, 30f) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(44.dp).bounceClick { unlocked = !unlocked }, contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        if (unlocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = if (unlocked) s.accent else Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(22.dp))
+                                Box(
+                                    Modifier
+                                        .size(68.dp)
+                                        .bounceClick { if (pl.songs.isNotEmpty()) s.play(pl.songs[0], pl.songs) }
+                                        .clip(CircleShape)
+                                        .background(Color.White),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(40.dp))
+                                }
+                                Spacer(Modifier.width(22.dp))
+                                Box(
+                                    Modifier.size(44.dp).bounceClick {
+                                        if (pl.songs.isNotEmpty()) {
+                                            s.shuffle = true
+                                            s.play(pl.songs.random(), pl.songs)
+                                        }
+                                    },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // a rounded featured card with the first song and a download button
+            if (first != null) {
+                item {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .clickable { s.play(first, pl.songs) }
+                            .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RoundAction({ unlocked = !unlocked }) {
-                            Icon(
-                                if (unlocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                                contentDescription = null,
-                                tint = if (unlocked) s.accent else Color.White,
-                                modifier = Modifier.size(24.dp)
-                            )
+                        Cover(first, Modifier.size(58.dp), 8.dp, 18.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Start with", color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
+                            Text(first.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(pl.songs.size.toString() + " songs", color = Color.White.copy(alpha = 0.55f), fontSize = 13.sp)
                         }
-                        Spacer(Modifier.width(10.dp))
-                        RoundAction({
-                            if (pl.songs.isNotEmpty()) {
-                                s.shuffle = true
-                                s.play(pl.songs.random(), pl.songs)
-                            }
-                        }) {
-                            Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Row(
+                        Box(
                             Modifier
-                                .bounceClick { if (pl.songs.isNotEmpty()) s.play(pl.songs[0], pl.songs) }
-                                .height(56.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White)
-                                .padding(horizontal = 26.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                                .size(40.dp)
+                                .bounceClick {
+                                    if (allDown) Toast.makeText(ctx, "All songs are downloaded", Toast.LENGTH_SHORT).show()
+                                    else DownloadStore.startAll(ctx, pl.songs)
+                                }
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Play", color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        RoundAction({
-                            if (allDown) {
-                                Toast.makeText(ctx, "All songs are downloaded. Remove them from a song's menu.", Toast.LENGTH_SHORT).show()
-                            } else {
-                                DownloadStore.startAll(ctx, pl.songs)
-                            }
-                        }) {
                             when {
-                                busy -> CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.5.dp
-                                )
-                                allDown -> Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = s.accent, modifier = Modifier.size(26.dp))
-                                else -> Icon(Icons.Rounded.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                                busy -> CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                                allDown -> Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = s.accent, modifier = Modifier.size(22.dp))
+                                else -> Icon(Icons.Rounded.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                             }
                         }
                     }
-                        }
-                    }
+                }
+            }
+            item {
+                Row(Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Songs", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
                 }
             }
             item { Spacer(Modifier.height(14.dp)) }
@@ -450,8 +478,8 @@ fun PlaylistScreen2(s: AppState, id: String) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(if (cur) s.accent.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.06f))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (cur) s.accent.copy(alpha = 0.16f) else Color.Transparent)
                             .clickable { s.play(song, pl.songs) }
                             .pointerInput(unlocked, song.id) {
                                 if (unlocked) {
@@ -472,31 +500,29 @@ fun PlaylistScreen2(s: AppState, id: String) {
                                     )
                                 }
                             }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Cover(song, Modifier.size(58.dp), 14.dp, 18.sp)
-                        Spacer(Modifier.width(14.dp))
+                        Cover(song, Modifier.size(46.dp), 6.dp, 16.sp)
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 song.title,
                                 color = if (cur) s.accent else Color.White,
-                                fontSize = 18.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Public, contentDescription = null, tint = TextDim, modifier = Modifier.size(16.dp))
                                 if (down) {
-                                    Spacer(Modifier.width(4.dp))
-                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = s.accent, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = s.accent, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(5.dp))
                                 }
-                                Spacer(Modifier.width(6.dp))
                                 Text(
                                     song.artist + "  \u2022  " + fmt(song.seconds),
                                     color = TextDim,
-                                    fontSize = 15.sp,
+                                    fontSize = 13.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

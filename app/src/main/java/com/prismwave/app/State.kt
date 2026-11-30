@@ -132,6 +132,8 @@ class AppState(private val ctx: Context) {
     private var ytHomeLoaded = false
     private var picksLoaded = false
     var queue: List<Song> = emptyList()
+    private var restoredPos = -1f
+    private var lastPosSave = 0L
     val playlists = mutableStateListOf<Playlist>()
     var libraryOpen by mutableStateOf<String?>(null)
     var openPlaylist by mutableStateOf<String?>(null)
@@ -139,7 +141,7 @@ class AppState(private val ctx: Context) {
     var blurRadius by mutableStateOf(prefs.getFloat("blur", 80f))
     var blurOn by mutableStateOf(prefs.getBoolean("blurOn", true))
     var reduceMotion by mutableStateOf(prefs.getBoolean("reduceMotion", false))
-    var playerStyle by mutableStateOf(prefs.getInt("playerStyle", 1))
+    var playerStyle by mutableStateOf(prefs.getInt("playerStyle", 1).let { if (it > 2) 1 else it })
     var showLogin by mutableStateOf(false)
     var accountMsg by mutableStateOf("")
     var backupMsg by mutableStateOf("")
@@ -163,6 +165,7 @@ class AppState(private val ctx: Context) {
         } catch (e: Exception) {
         }
         loadStats()
+        restoreLastQueue()
         connect()
         watchHeadphones()
         if (signedIn && AccountPrefs.autoSync && System.currentTimeMillis() - prefs.getLong("lastImport", 0L) > 6L * 3600 * 1000) {
@@ -226,6 +229,45 @@ class AppState(private val ctx: Context) {
 
     private fun saveSongs(key: String, list: List<Song>) {
         prefs.edit().putString(key, JSONArray(list.map { it.toJson() }).toString()).apply()
+    }
+
+    // the queue, the song and the position are kept, so the app opens where it was left (paused)
+    private fun persistQueue() {
+        try {
+            val snap = queue.take(150)
+            val cur = current
+            Thread {
+                try {
+                    prefs.edit().putString("lastQueue", JSONArray(snap.map { it.toJson() }).toString())
+                        .putString("lastQueueId", cur?.id ?: "").apply()
+                } catch (e: Exception) {
+                }
+            }.start()
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun restoreLastQueue() {
+        try {
+            val list = loadSongs("lastQueue")
+            val id = prefs.getString("lastQueueId", "") ?: ""
+            val sg = list.firstOrNull { it.id == id } ?: return
+            queue = list
+            current = sg
+            position = prefs.getFloat("lastQueuePos", 0f)
+            restoredPos = position
+            playing = false
+            known[sg.id] = sg
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun savePosition() {
+        val now = System.currentTimeMillis()
+        if (now - lastPosSave < 5000L) return
+        lastPosSave = now
+        val cur = current ?: return
+        prefs.edit().putFloat("lastQueuePos", position).putString("lastQueueId", cur.id).apply()
     }
 
     // Saves are debounced and the JSON is built off the main thread (this used to cause stutter).
@@ -459,6 +501,7 @@ class AppState(private val ctx: Context) {
         queue = l
         planned.clear()
         refreshQueued()
+        persistQueue()
     }
 
     fun playNext(song: Song) {
@@ -628,6 +671,8 @@ class AppState(private val ctx: Context) {
         history.add(0, song)
         while (history.size > 30) history.removeAt(history.size - 1)
         saveAll()
+        restoredPos = -1f
+        persistQueue()
         scope.launch {
             try {
                 val url = DownloadStore.localUri(song)
@@ -693,6 +738,22 @@ class AppState(private val ctx: Context) {
     fun toggle() {
         val c = controller ?: return
         if (current == null) return
+        if (restoredPos >= 0f && !playing) {
+            // first play after opening the app: load the saved song, then jump to where it stopped
+            val p = restoredPos
+            val sg = current ?: return
+            restoredPos = -1f
+            play(sg, queue)
+            scope.launch {
+                var n = 0
+                while (n < 100 && controller?.playbackState != Player.STATE_READY) {
+                    delay(100)
+                    n++
+                }
+                if (p > 2f) seekTo(p)
+            }
+            return
+        }
         if (playing) {
             XFade.stop()
             if (Opts.fade && c.playbackState == Player.STATE_READY) {
@@ -1142,6 +1203,7 @@ class AppState(private val ctx: Context) {
     fun tick() {
         val c = controller
         syncFromPlayer()
+        if (playing) savePosition()
         // never leave a helper player running when no fade is going on
         if (c != null && current != null && c.playbackState == Player.STATE_ENDED && c.currentMediaItem?.mediaId == current?.id) onEnded()
         if (c != null && playing && c.playbackState == Player.STATE_READY) {

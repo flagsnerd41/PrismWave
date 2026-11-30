@@ -139,7 +139,7 @@ fun CarScreen(s: AppState) {
 }
 
 @Composable
-private fun CarBackground(song: Song, art: Color, still: Boolean) {
+fun CarBackground(song: Song, art: Color, still: Boolean) {
     Box(Modifier.fillMaxSize()) {
         Crossfade(targetState = song, animationSpec = tween(900), label = "carBg") { sg ->
             Cover(

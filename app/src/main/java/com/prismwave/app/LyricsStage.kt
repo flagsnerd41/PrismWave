@@ -19,6 +19,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -279,36 +281,8 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
             return floatArrayOf(l, t, w, h)
         }
 
-        // 1. the soft layers behind everything
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - (st() - 1f).coerceIn(0f, 1f) }) {
-            SwirlBackground(art, s.reduceMotion || Opts.lite)
-        }
-        // the full lyrics get a smooth gradient of the cover colors, like ArchiveTune
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = (st() - 1f).coerceIn(0f, 1f) }
-                .then(if (Opts.lite) Modifier.liteGradient(art) else Modifier.background(Brush.verticalGradient(0f to gradTop, 0.55f to lerp(gradTop, gradBottom, 0.25f), 1f to gradBottom)))
-        )
-        if (!Opts.lite) {
-            Cover(
-                song,
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = 0.85f * (1f - (st() - 1f).coerceIn(0f, 1f)) }
-                    .blur(70.dp),
-                0.dp, 90.sp, quality = 300
-            )
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = (1f - (st() - 1f).coerceIn(0f, 1f) * 1.2f).coerceIn(0f, 1f) }
-                .background(Brush.verticalGradient(0.40f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)))
-        )
-
-        // the moving glow behind the half view and the full lyrics
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = st().coerceIn(0f, 1f) }.glowBehind(art, s.playing, s.batterySaver, 0f))
+        // 1. the same background and moving glow as car mode
+        CarBackground(song, art, s.reduceMotion || Opts.lite)
         // 2. the cover: it flies up, then shrinks into the corner
         Box(
             Modifier
@@ -432,6 +406,8 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
 
         // 5. the full lyrics
         val ctl = rememberLyricsControlFade(fullVisible)
+        var ctlH by remember { mutableStateOf(0) }
+        val ctlA by animateFloatAsState(if (ctl.shown) 1f else 0f, tween(450), label = "lyCtlA")
         if (fullVisible) {
             Column(
                 Modifier
@@ -503,13 +479,16 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                                         brush = Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = px),
                                         blendMode = BlendMode.DstIn
                                     )
+                                    // the lines run under the controls; when the controls are hidden the lyrics fill the whole screen
+                                    val off = ctlH * ctlA
+                                    val len = 36.dp.toPx() + 54.dp.toPx() * ctlA
                                     drawRect(
-                                        brush = Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - px * 1.8f, endY = size.height),
+                                        brush = Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - off - len, endY = size.height - off),
                                         blendMode = BlendMode.DstIn
                                     )
                                 },
                             state = listState,
-                            contentPadding = PaddingValues(top = 0.dp, bottom = 240.dp)
+                            contentPadding = PaddingValues(top = 0.dp, bottom = 260.dp)
                         ) {
                             item { Spacer(Modifier.height(120.dp)) }
                             itemsIndexed(lines) { i, ln ->
@@ -586,8 +565,14 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                             }
                         }
                     }
-                }
-                Column(Modifier.fillMaxWidth().lyricsControlsFade(ctl).padding(horizontal = 24.dp, vertical = 8.dp)) {
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { ctlH = it.height }
+                        .lyricsControlsFade(ctl)
+                        .padding(horizontal = 24.dp, vertical = 8.dp)
+                ) {
                     SeekBar({ s.position }, total, { s.seekTo(it) }, Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(fmt(s.position.toInt()), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
@@ -609,6 +594,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                         }
                     }
                     VolumeRow()
+                }
                 }
             }
         }
@@ -678,6 +664,9 @@ private fun BounceText(
                 fontSize = fontSize,
                 lineHeight = lineHeight,
                 fontWeight = FontWeight.Bold,
+                style = if (lit && LyricsPrefs.textGlow) androidx.compose.ui.text.TextStyle(
+                    shadow = androidx.compose.ui.graphics.Shadow(Color.White.copy(alpha = 0.55f), Offset.Zero, 22f)
+                ) else androidx.compose.ui.text.TextStyle.Default,
                 modifier = Modifier.graphicsLayer {
                     scaleX = scales[i].value
                     scaleY = scales[i].value

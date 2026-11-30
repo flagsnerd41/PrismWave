@@ -78,10 +78,10 @@ half4 main(float2 p) {
     half3 col = half3(cr.r, cg.g, cb.b);
     half lum = dot(col, half3(0.299, 0.587, 0.114));
     col = mix(half3(lum), col, 1.35);
-    col = mix(col, half3(1.0), 0.06);
+    col = mix(col, half3(1.0), 0.02);
     float light = 0.5 + 0.5 * dot(n, normalize(float2(-0.5, -0.85)));
     float edge = pow(rim, 3.0);
-    col += half3(edge * (0.10 + 0.40 * light));
+    col += half3(edge * (0.02 + 0.06 * light));
     float aa = clamp(0.5 - d, 0.0, 1.0);
     return half4(col * half(aa), half(aa));
 }
@@ -112,7 +112,7 @@ fun LiquidGlass(
 
 @RequiresApi(33)
 @Composable
-private fun LiquidGlassImpl(
+internal fun LiquidGlassImpl(
     backdrop: Backdrop,
     modifier: Modifier,
     radius: Dp,
@@ -155,11 +155,11 @@ private fun LiquidGlassImpl(
                     if (cache.rec) drawLayer(layer)
                 }
             }
-            .background(Color.White.copy(alpha = 0.03f))
+            .background(Color.White.copy(alpha = 0.05f))
             .border(
-                1.dp,
+                0.8.dp,
                 Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.30f))
+                    listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.10f))
                 ),
                 shape
             ),

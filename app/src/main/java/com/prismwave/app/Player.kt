@@ -634,11 +634,9 @@ fun FullPlayer(s: AppState) {
         }
     }
     BackHandler(enabled = PlayerStage.stage > 0) { PlayerStage.back() }
-    val menuBlur by animateDpAsState(
-        if (menuDialog && !Opts.lite && Build.VERSION.SDK_INT >= 31) 14.dp else 0.dp,
-        tween(300),
-        label = "menublur"
-    )
+    // the player is not blurred any more when the menu opens; it is recorded so the liquid glass menu can bend it
+    val menuLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val menuBackdrop = remember { Backdrop(menuLayer) }
     val lyShift by animateFloatAsState(
         if (Pages.open == "lyrics") 1f else 0f,
         tween(520, easing = FastOutSlowInEasing),
@@ -685,7 +683,13 @@ fun FullPlayer(s: AppState) {
                     }
                 }
             )
-            .then(if (menuBlur > 0.5.dp) Modifier.blur(menuBlur) else Modifier)
+            .onSizeChanged { menuBackdrop.size = it }
+            .then(
+                if (menuDialog) Modifier.drawWithContent {
+                    menuLayer.record { this@drawWithContent.drawContent() }
+                    androidx.compose.ui.graphics.layer.drawLayer(menuLayer)
+                } else Modifier
+            )
             .clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp))
             .background(Night)
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
@@ -706,10 +710,8 @@ fun FullPlayer(s: AppState) {
             transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
             label = "pstyle"
         ) { style ->
-            if (style == 4) {
-                PosterBody(s, song, { menuDialog = true }, { addDialog = true }, { sleepDialog = true })
-            } else if (style == 3) {
-                AuroraBody(s, song, { menuDialog = true }, { addDialog = true }, { sleepDialog = true })
+            if (false) {
+                Unit
             } else if (style == 2) {
                 VinylBody(
                     s, song,
@@ -730,10 +732,12 @@ fun FullPlayer(s: AppState) {
         AodHost(s, song, menuDialog || addDialog || queueDialog || sleepDialog)
     }
     if (menuDialog) {
-        PlayerMenuSheet(
-            s, song,
-            { menuDialog = false }, { addDialog = true }, { sleepDialog = true }, { queueDialog = true }
-        )
+        androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides menuBackdrop) {
+            PlayerMenuSheet(
+                s, song,
+                { menuDialog = false }, { addDialog = true }, { sleepDialog = true }, { queueDialog = true }
+            )
+        }
     }
     if (addDialog) AddToPlaylistDialog(song, s) { addDialog = false }
     if (queueDialog) {
@@ -897,11 +901,11 @@ private fun AlbumBody(s: AppState, song: Song, onMenu: () -> Unit, onAdd: () -> 
     )
     val total = song.seconds.coerceAtLeast(1).toFloat()
     val coverShape = RoundedCornerShape(20.dp)
+    Box(Modifier.fillMaxSize()) {
+    CoverBlurBackdrop(song)
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(c1, c2, c3)))
-            .glowBehind(art, s.playing, s.batterySaver, 0.35f)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 26.dp),
@@ -968,6 +972,7 @@ private fun AlbumBody(s: AppState, song: Song, onMenu: () -> Unit, onAdd: () -> 
             }
         }
         Spacer(Modifier.height(10.dp))
+    }
     }
 }
 
@@ -1294,7 +1299,7 @@ private fun VinylBody(
     val line1 = if (idx >= 0) lines[idx].text.ifEmpty { "..." } else song.title
     val line2 = if (idx >= 0) (lines.getOrNull(idx + 1)?.text ?: song.artist) else song.artist
     Box(Modifier.fillMaxSize()) {
-        SwirlBackground(art, s.reduceMotion || Opts.lite)
+        CoverBlurBackdrop(song)
         // a huge record, pushed to the right so the screen edge cuts it off
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val d = maxWidth * 1.22f
@@ -1541,14 +1546,14 @@ private fun VolumeCard(accent: Color) {
     val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val maxVol = remember { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
     var vol by remember { mutableStateOf(am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(CardBg).padding(18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Volume", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text((vol / maxVol * 100).toInt().toString() + "%", color = accent, fontSize = 18.sp)
+            Text("Volume", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text((vol / maxVol * 100).toInt().toString() + "%", color = accent, fontSize = 14.sp)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(6.dp))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(CardBg2).padding(horizontal = 18.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Rounded.VolumeDown, contentDescription = null, tint = Color.White.copy(alpha = 0.8f))
@@ -1709,7 +1714,7 @@ private fun PlayerMenuSheet(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = o.coerceIn(0f, 1f) }
-                .background(Color.Black.copy(alpha = 0.42f))
+                .background(Color.Black.copy(alpha = 0.16f))
                 .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { close() }
         )
         // a card that grows out of the three dots button: it opens down from it, or up when the button is low on the screen
@@ -1737,69 +1742,48 @@ private fun PlayerMenuSheet(
         val originX = (((anchor?.center?.x ?: screenW) - cardLeft) / popWpx).coerceIn(0f, 1f)
         val originY = if (down) 0f else 1f
         val roomDp = if (anchor == null || down) maxH else minOf(maxH, with(dens) { ((anchor.top - gap - edge) / density).dp })
-        Column(
-            Modifier
-                .offset { IntOffset(cardLeft.roundToInt().coerceAtLeast(0), cardTop.roundToInt().coerceAtLeast(0)) }
-                .width(popW)
-                .heightIn(max = roomDp)
-                .onSizeChanged { cardH = it.height }
-                .graphicsLayer {
-                    scaleX = 0.12f + 0.88f * o
-                    scaleY = 0.06f + 0.94f * (o * 1.04f)
-                    alpha = (o * 2.4f).coerceIn(0f, 1f)
-                    transformOrigin = TransformOrigin(originX, originY)
-                    shadowElevation = 30.dp.toPx() * o.coerceIn(0f, 1f)
-                    shape = RoundedCornerShape(32.dp)
-                    clip = true
+        val bd = LocalBackdrop.current
+        val glassOk = Build.VERSION.SDK_INT >= 33 && !Opts.lite && bd != null && bd.enabled && bd.size.width > 0
+        val scroll = rememberScrollState()
+        val cardShape = RoundedCornerShape(32.dp)
+        val cardContent: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.22f))) {
+                // swipe up on this handle, or on the menu, to open the half lyrics view
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            var acc = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { acc = 0f },
+                                onDragEnd = { if (acc < -50f) latestOpenHalf() },
+                                onVerticalDrag = { _, dy -> acc += dy }
+                            )
+                        }
+                        .padding(top = 10.dp, bottom = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.35f)))
                 }
-                // liquid glass card: a see-through tint, a light sheen from the top and a bright rim
-                .background(if (Opts.lite) Night else Night.copy(alpha = 0.34f))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f), Color.White.copy(alpha = 0.08f))
-                    )
-                )
-                .background(
-                    Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
-                        center = Offset(0f, 0f),
-                        radius = 700f
-                    )
-                )
-                .border(
-                    1.2.dp,
-                    Brush.linearGradient(
-                        listOf(Color.White.copy(alpha = 0.70f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.32f))
-                    ),
-                    RoundedCornerShape(32.dp)
-                )
-                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }
-        ) {
-            // swipe up on this handle, or on the menu, to open the half lyrics view
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .pointerInput(Unit) {
-                        var acc = 0f
-                        detectVerticalDragGestures(
-                            onDragStart = { acc = 0f },
-                            onDragEnd = { if (acc < -50f) latestOpenHalf() },
-                            onVerticalDrag = { _, dy -> acc += dy }
-                        )
-                    }
-                    .padding(top = 10.dp, bottom = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.35f)))
-            }
-            Column(
-                Modifier
-                    .weight(1f, fill = false)
-                    .nestedScroll(swipeConn)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer(alpha = 0.99f)
+                        .drawWithContent {
+                            drawContent()
+                            // a soft fade (never a hard cut) when the menu is taller than the room it has
+                            if (scroll.canScrollForward) {
+                                val f = 28.dp.toPx()
+                                drawRect(
+                                    brush = Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - f, endY = size.height),
+                                    blendMode = BlendMode.DstIn
+                                )
+                            }
+                        }
+                        .nestedScroll(swipeConn)
+                        .verticalScroll(scroll)
+                        .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                ) {
             val isDown = DownloadStore.isDownloaded(song)
             val dlProg = DownloadStore.progress[song.id]
             fun act(label: String) = actions.first { it.label == label }.run
@@ -1834,6 +1818,39 @@ private fun PlayerMenuSheet(
                     IosItem(Icons.Rounded.Speed, "Tempo and Pitch", "x" + "%.2f".format(s.tempo) + "  •  x" + "%.2f".format(s.pitch)) { tempoOpen = true }
                 )
             )
+                }
+            }
+        }
+        Box(
+            Modifier
+                .offset { IntOffset(cardLeft.roundToInt().coerceAtLeast(0), cardTop.roundToInt().coerceAtLeast(0)) }
+                .width(popW)
+                .heightIn(max = roomDp)
+                .onSizeChanged { cardH = it.height }
+                .graphicsLayer {
+                    // the card grows out of the three dots: small and round at first, then it opens to its full size
+                    scaleX = 0.12f + 0.88f * o
+                    scaleY = 0.06f + 0.94f * (o * 1.04f)
+                    alpha = (o * 2.4f).coerceIn(0f, 1f)
+                    transformOrigin = TransformOrigin(originX, originY)
+                    shadowElevation = 24.dp.toPx() * o.coerceIn(0f, 1f)
+                    shape = cardShape
+                    clip = false
+                }
+                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }
+        ) {
+            if (glassOk && bd != null && Build.VERSION.SDK_INT >= 33) {
+                // real liquid glass: the player behind the card is bent at the edges and blurred inside
+                LiquidGlassImpl(bd, Modifier.fillMaxWidth(), 32.dp) { cardContent() }
+            } else {
+                // weak phones: a plain dark card, no blur, no shader
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(Night.copy(alpha = if (Opts.lite) 1f else 0.88f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.14f), cardShape)
+                ) { cardContent() }
             }
         }
     }
@@ -2095,5 +2112,29 @@ private fun PosterBody(s: AppState, song: Song, onMenu: () -> Unit, onAdd: () ->
             }
             Spacer(Modifier.height(10.dp))
         }
+    }
+}
+
+
+/** The album cover, blurred, filling the screen (no glow): used behind the Album and Vinyl players. */
+@Composable
+fun CoverBlurBackdrop(song: Song) {
+    Box(Modifier.fillMaxSize().background(Night)) {
+        androidx.compose.animation.Crossfade(song, animationSpec = tween(if (Opts.lite) 0 else 900), label = "coverBlurBack") { sg ->
+            Cover(
+                sg,
+                if (Opts.lite) Modifier.fillMaxSize() else Modifier.fillMaxSize().blur(60.dp),
+                0.dp, 120.sp, quality = if (Opts.lite) 200 else 500
+            )
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0.28f),
+                    0.55f to Color.Black.copy(alpha = 0.38f),
+                    1f to Color.Black.copy(alpha = 0.62f)
+                )
+            )
+        )
     }
 }

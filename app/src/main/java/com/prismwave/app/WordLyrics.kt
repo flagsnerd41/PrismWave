@@ -179,6 +179,9 @@ fun WordLyricText(
         lineHeight = lineHeight,
         fontWeight = FontWeight.Bold,
         textAlign = if (center) TextAlign.Center else TextAlign.Start,
+        style = if (on && LyricsPrefs.textGlow) androidx.compose.ui.text.TextStyle(
+            shadow = androidx.compose.ui.graphics.Shadow(Color.White.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset.Zero, 22f)
+        ) else androidx.compose.ui.text.TextStyle.Default,
         modifier = Modifier.fillMaxWidth()
     )
 }

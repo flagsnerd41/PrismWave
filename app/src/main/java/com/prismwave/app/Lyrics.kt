@@ -22,6 +22,7 @@ object LyricsPrefs {
     private var p: SharedPreferences? = null
     var size by mutableStateOf(1)
     var center by mutableStateOf(false)
+    var textGlow by mutableStateOf(true)
 
     fun init(ctx: Context) {
         if (p != null) return
@@ -29,10 +30,11 @@ object LyricsPrefs {
         p = sp
         size = sp.getInt("size", 1).coerceIn(0, 2)
         center = sp.getBoolean("center", false)
+        textGlow = sp.getBoolean("textGlow", true)
     }
 
     fun save() {
-        p?.edit()?.putInt("size", size)?.putBoolean("center", center)?.apply()
+        p?.edit()?.putInt("size", size)?.putBoolean("center", center)?.putBoolean("textGlow", textGlow)?.apply()
     }
 
     fun offset(id: String): Long = p?.getLong("off_" + id, 0L) ?: 0L
