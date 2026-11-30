@@ -687,7 +687,7 @@ fun FullPlayer(s: AppState) {
             .then(
                 if (menuDialog) Modifier.drawWithContent {
                     menuLayer.record { this@drawWithContent.drawContent() }
-                    androidx.compose.ui.graphics.layer.drawLayer(menuLayer)
+                    drawLayer(menuLayer)
                 } else Modifier
             )
             .clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp))
