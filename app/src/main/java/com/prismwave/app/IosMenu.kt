@@ -244,7 +244,17 @@ fun IosMenuBody(
     @Composable
     fun Step(i: Int, content: @Composable () -> Unit) {
         val p = ((open - 0.08f - i * 0.07f) / 0.45f).coerceIn(0f, 1f)
-        Box(Modifier.graphicsLayer { alpha = p; translationY = (1f - p) * 22f }) { content() }
+        Box(
+            Modifier.graphicsLayer {
+                alpha = p
+                translationY = (1f - p) * 22f
+                // each part goes from blurred to sharp as it arrives
+                renderEffect = if (Build.VERSION.SDK_INT >= 31 && p < 1f) {
+                    val r = ((1f - p) * 14.dp.toPx()).coerceAtLeast(0.5f)
+                    BlurEffect(r, r, TileMode.Decal)
+                } else null
+            }
+        ) { content() }
     }
     Step(0) {
         IosGroup {

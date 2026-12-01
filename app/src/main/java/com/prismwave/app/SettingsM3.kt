@@ -1,5 +1,7 @@
 package com.prismwave.app
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -124,13 +126,16 @@ fun HeaderMenuButton(s: AppState) {
     WhatsNew.init(ctx)
     var open by remember { mutableStateOf(false) }
     var showNews by remember { mutableStateOf(false) }
+    var anchorRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     LaunchedEffect(s.cookie) {
         if (s.signedIn && ProfilePic.url == null) ProfilePic.url = YtAccount.profilePhoto(s.cookie)
     }
     val accent = s.accent
     val menuBg = androidx.compose.ui.graphics.lerp(Night, accent, 0.14f)
     Box {
-        RoundBtn(Icons.Rounded.MoreHoriz, 0.9f, { open = true }, 54.dp)
+        Box(Modifier.onGloballyPositioned { anchorRect = it.boundsInRoot() }) {
+            RoundBtn(Icons.Rounded.MoreHoriz, 0.9f, { open = true }, 54.dp)
+        }
         if (!WhatsNew.seen) {
             Box(
                 Modifier
@@ -141,19 +146,19 @@ fun HeaderMenuButton(s: AppState) {
                     .background(Color(0xFFFF5A6E))
             )
         }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(28.dp),
-            containerColor = menuBg,
-            offset = DpOffset(0.dp, 8.dp)
-        ) {
-            // profile row
-            DropdownMenuItem(
-                text = {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-                        val url = ProfilePic.url
-                        Box(Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
+        GlassMorphMenu(
+            open = open,
+            anchor = anchorRect,
+            onDismiss = { open = false },
+            items = listOf(
+                GlassItem(
+                    null,
+                    if (s.signedIn) (ProfilePic.name ?: "Your account") else "Sign in",
+                    tall = true,
+                    dividerAfter = true,
+                    leading = {
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
+                            val url = ProfilePic.url
                             if (s.signedIn && url != null) {
                                 val req = remember(url) { coil.request.ImageRequest.Builder(ctx).data(artUrl(url, 200)).crossfade(250).build() }
                                 coil.compose.AsyncImage(
@@ -162,60 +167,32 @@ fun HeaderMenuButton(s: AppState) {
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                AppLogo(34.dp)
+                                AppLogo(30.dp)
                             }
                         }
-                        Spacer(Modifier.width(14.dp))
-                        Text(
-                            if (s.signedIn) (ProfilePic.name ?: "Your account") else "Sign in",
-                            color = Color.White,
-                            fontFamily = PrismFont,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.width(150.dp)
-                        )
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.6f))
                     }
-                },
-                onClick = {
-                    open = false
+                ) {
                     SettingsNav.start = "account"
                     s.screen = Screen.Settings
-                }
+                },
+                GlassItem(Icons.Rounded.NewReleases, "New releases") {
+                    WhatsNew.markSeen()
+                    SettingsNav.start = "changelog"
+                    s.screen = Screen.Settings
+                },
+                GlassItem(Icons.Rounded.Info, "News From Developers") { showNews = true },
+                GlassItem(Icons.Rounded.History, "History") {
+                    s.openPlaylist = null
+                    s.libraryOpen = "History"
+                    s.screen = Screen.Library
+                },
+                GlassItem(Icons.Rounded.BarChart, "Listening Stats") {
+                    SettingsNav.start = "stats"
+                    s.screen = Screen.Settings
+                },
+                GlassItem(Icons.Rounded.Settings, "Settings") { s.screen = Screen.Settings }
             )
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(horizontal = 16.dp))
-            MenuRow(Icons.Rounded.NewReleases, "New releases", accent) {
-                open = false
-                WhatsNew.markSeen()
-                SettingsNav.start = "changelog"
-                s.screen = Screen.Settings
-            }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(horizontal = 16.dp))
-            MenuRow(Icons.Rounded.Info, "News From Developers", accent) {
-                open = false
-                showNews = true
-            }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(horizontal = 16.dp))
-            MenuRow(Icons.Rounded.History, "History", accent) {
-                open = false
-                s.openPlaylist = null
-                s.libraryOpen = "History"
-                s.screen = Screen.Library
-            }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(horizontal = 16.dp))
-            MenuRow(Icons.Rounded.BarChart, "Listening Stats", accent) {
-                open = false
-                SettingsNav.start = "stats"
-                s.screen = Screen.Settings
-            }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(horizontal = 16.dp))
-            MenuRow(Icons.Rounded.Settings, "Settings", accent) {
-                open = false
-                s.screen = Screen.Settings
-            }
-        }
+        )
     }
     if (showNews) {
         val n = Updater.news

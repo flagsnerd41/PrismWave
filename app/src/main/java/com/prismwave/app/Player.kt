@@ -1678,7 +1678,7 @@ private fun PlayerMenuSheet(
     val open = remember { Animatable(0f) }
     LaunchedEffect(visible) {
         if (visible) {
-            open.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 330f))
+            open.animateTo(1f, spring(dampingRatio = 0.70f, stiffness = 250f))
         } else {
             open.animateTo(0f, tween(200, easing = FastOutSlowInEasing))
         }
@@ -1829,8 +1829,10 @@ private fun PlayerMenuSheet(
                 .onSizeChanged { cardH = it.height }
                 .graphicsLayer {
                     // the card grows out of the three dots: small and round at first, then it opens to its full size
-                    scaleX = 0.12f + 0.88f * o
-                    scaleY = 0.06f + 0.94f * (o * 1.04f)
+                    // a liquid blob: it wobbles a little wider and flatter while it stretches open
+                    val wob = kotlin.math.sin(o.coerceIn(0f, 1f) * Math.PI.toFloat())
+                    scaleX = (0.12f + 0.88f * o) * (1f + 0.05f * wob)
+                    scaleY = (0.06f + 0.94f * (o * 1.04f)) * (1f - 0.03f * wob)
                     alpha = (o * 2.4f).coerceIn(0f, 1f)
                     transformOrigin = TransformOrigin(originX, originY)
                     shadowElevation = 24.dp.toPx() * o.coerceIn(0f, 1f)
@@ -1854,7 +1856,7 @@ private fun PlayerMenuSheet(
             }
         }
     }
-    if (tempoOpen) TempoPitchDialog(s) { tempoOpen = false }
+    GlassSpeedMenu(s, tempoOpen, null) { tempoOpen = false }
     if (details) {
         LaunchedEffect(Unit) {
             Pages.show("details", song)
