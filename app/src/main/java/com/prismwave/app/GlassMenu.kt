@@ -76,6 +76,19 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.roundToInt
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 // ------------------------------------------------------------ glass morph menu
 // A liquid glass blob grows out of the button that opened it: it wobbles while it stretches into a rounded card,
@@ -341,100 +354,142 @@ fun GlassMorphMenu(
 // ------------------------------------------------------------ glass speed menu
 
 @Composable
-private fun SpeedChip(label: String, on: Boolean, accent: Color, onClick: () -> Unit) {
+private fun SpeedChip(label: String, on: Boolean, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        Modifier
-            .clip(RoundedCornerShape(18.dp))
+        modifier
+            .clip(RoundedCornerShape(20.dp))
             .background(if (on) accent else Color.White.copy(alpha = 0.10f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (on) Color.Black else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = if (on) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
-@Composable
-private fun SpeedStep(icon: ImageVector, onClick: () -> Unit) {
-    Box(
-        Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-    }
-}
-
-/** Speed and pitch as a glass card that morphs open: big readout, slider, quick presets and a pitch stepper. */
+/**
+ * Speed as a glass card that morphs open: big rolling number, a ruler to slide, quick presets and the Auto Pitch switch.
+ * Auto Pitch ON: pitch follows the speed. OFF: the original pitch is kept at every speed.
+ */
 @Composable
 fun GlassSpeedMenu(s: AppState, open: Boolean, anchor: Rect?, onDismiss: () -> Unit) {
-    fun semis(): Int = Math.round(12.0 * Math.log(s.pitch.toDouble()) / Math.log(2.0)).toInt()
-    fun setTempo(v: Float) {
-        s.tempo = Math.round(v.coerceIn(0.25f, 3f) * 20) / 20f
-        s.applyTempoPitch()
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val pxPerTenth = with(density) { RulerStep.toPx() }
+    var raw by remember { mutableFloatStateOf(s.tempo) }
+    var lastN by remember { mutableIntStateOf(Math.round(s.tempo * 10f)) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(open) { if (open) { raw = s.tempo; lastN = Math.round(s.tempo * 10f) } }
+
+    fun commit(v: Float) {
+        val c = v.coerceIn(0.2f, 4f)
+        raw = c
+        val n = Math.round(c * 10f)
+        if (n != lastN) {
+            lastN = n
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        val t = n / 10f
+        if (Math.abs(t - s.tempo) > 0.001f) {
+            s.tempo = t
+            s.applyTempoPitch()
+        }
     }
-    fun setSemis(n: Int) {
-        s.pitch = Math.pow(2.0, n.coerceIn(-12, 12) / 12.0).toFloat()
-        s.applyTempoPitch()
+    fun goTo(t: Float) {
+        job?.cancel()
+        job = scope.launch {
+            lastN = Math.round(t * 10f)
+            s.tempo = t
+            s.applyTempoPitch()
+            animate(raw, t, animationSpec = tween(420, easing = FastOutSlowInEasing)) { v, _ -> raw = v }
+        }
     }
-    MorphPopup(open, anchor, 304.dp, 336.dp, onDismiss) { pv ->
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
+    fun release(vel: Float) {
+        job?.cancel()
+        job = scope.launch {
+            if (Math.abs(vel) > 250f) {
+                var last = 0f
+                Animatable(0f).animateDecay(-vel, exponentialDecay<Float>(frictionMultiplier = 2.4f)) {
+                    val d = value - last
+                    last = value
+                    commit(raw + d / pxPerTenth * 0.1f)
+                }
+            }
+            val t = Math.round(raw * 10f) / 10f
+            animate(raw, t, animationSpec = tween(160)) { x, _ -> raw = x }
+        }
+    }
+
+    val cfg = LocalConfiguration.current
+    val w = minOf(cfg.screenWidthDp - 28, 380).dp
+    MorphPopup(open, anchor, w, 392.dp, onDismiss) { pv ->
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Reveal(pv, 0, Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Speed, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text("Speed", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text(
-                        "Reset", color = s.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                s.tempo = 1f
-                                s.pitch = 1f
-                                s.applyTempoPitch()
-                            }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            Reveal(pv, 1, Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
-                    Text("%.2f".format(s.tempo), color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Bold)
-                    Text("x", color = s.accent, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 3.dp, bottom = 9.dp))
-                }
-            }
-            Reveal(pv, 2, Modifier.fillMaxWidth()) {
-                Slider(
-                    value = s.tempo,
-                    onValueChange = { setTempo(it) },
-                    valueRange = 0.25f..3f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = s.accent,
-                        activeTrackColor = s.accent,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.18f)
-                    )
-                )
-            }
-            Reveal(pv, 3, Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f).forEach { v ->
-                        SpeedChip(
-                            (if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()) + "x",
-                            Math.abs(s.tempo - v) < 0.001f, s.accent
-                        ) { setTempo(v) }
+                Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
+                    Text("Speed", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                    Box(
+                        Modifier.align(Alignment.CenterEnd).size(32.dp).clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f)).clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
                     }
                 }
             }
-            Reveal(pv, 4, Modifier.fillMaxWidth().padding(top = 20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pitch", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    SpeedStep(Icons.Rounded.Remove) { setSemis(semis() - 1) }
-                    Text(
-                        (if (semis() > 0) "+" else "") + semis() + " st",
-                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.width(64.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            Reveal(pv, 1, Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { RollingSpeed(s.tempo, s.accent) }
+            }
+            Reveal(pv, 2, Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { RulerPointer(s.accent) }
+            }
+            Reveal(pv, 2, Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                SpeedRuler(
+                    value = { raw },
+                    accent = s.accent,
+                    onMove = { dv -> job?.cancel(); commit(raw + dv) },
+                    onRelease = { v -> release(v) }
+                )
+            }
+            Reveal(pv, 3, Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0.8f, 1f, 1.2f, 1.5f, 2f).forEach { v ->
+                        SpeedChip(
+                            (if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()) + "x",
+                            Math.abs(s.tempo - v) < 0.001f, s.accent, Modifier.weight(1f)
+                        ) { goTo(v) }
+                    }
+                }
+            }
+            Reveal(pv, 4, Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = 0.07f))
+                        .clickable { s.setAutoPitch(!s.autoPitch) }
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Auto Pitch", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (s.autoPitch) "Pitch follows speed" else "Original pitch kept",
+                            color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp
+                        )
+                    }
+                    Switch(
+                        checked = s.autoPitch,
+                        onCheckedChange = { s.setAutoPitch(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = s.accent,
+                            uncheckedThumbColor = Color.White.copy(alpha = 0.8f),
+                            uncheckedTrackColor = Color.White.copy(alpha = 0.18f),
+                            uncheckedBorderColor = Color.Transparent
+                        )
                     )
-                    SpeedStep(Icons.Rounded.Add) { setSemis(semis() + 1) }
                 }
             }
         }
