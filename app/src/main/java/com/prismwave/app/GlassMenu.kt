@@ -468,7 +468,7 @@ fun GlassSpeedMenu(s: AppState, open: Boolean, anchor: Rect?, onDismiss: () -> U
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                         .background(Color.White.copy(alpha = 0.07f))
-                        .clickable { s.setAutoPitch(!s.autoPitch) }
+                        .clickable { s.changeAutoPitch(!s.autoPitch) }
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -481,7 +481,7 @@ fun GlassSpeedMenu(s: AppState, open: Boolean, anchor: Rect?, onDismiss: () -> U
                     }
                     Switch(
                         checked = s.autoPitch,
-                        onCheckedChange = { s.setAutoPitch(it) },
+                        onCheckedChange = { s.changeAutoPitch(it) },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
                             checkedTrackColor = s.accent,

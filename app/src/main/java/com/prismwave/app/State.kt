@@ -119,7 +119,7 @@ class AppState(private val ctx: Context) {
 
     // Auto Pitch ON: pitch follows the speed. OFF: the original pitch is kept at any speed.
     var autoPitch by mutableStateOf(prefs.getBoolean("autoPitch", false))
-    fun setAutoPitch(v: Boolean) {
+    fun changeAutoPitch(v: Boolean) {
         autoPitch = v
         prefs.edit().putBoolean("autoPitch", v).apply()
         applyTempoPitch()
