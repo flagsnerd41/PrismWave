@@ -79,8 +79,6 @@ import kotlin.math.roundToInt
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -354,43 +352,56 @@ fun GlassMorphMenu(
 // ------------------------------------------------------------ glass speed menu
 
 @Composable
-private fun SpeedChip(label: String, on: Boolean, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun SpeedChip(label: String, on: Boolean, accent: Color, onClick: () -> Unit) {
     Box(
-        modifier
+        Modifier
             .clip(RoundedCornerShape(20.dp))
             .background(if (on) accent else Color.White.copy(alpha = 0.10f))
             .clickable(onClick = onClick)
-            .padding(vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = if (on) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
+private val SpeedPresets = listOf(
+    0.5f, 0.75f, 0.8f, 0.85f, 0.9f, 0.95f, 1f, 1.05f, 1.1f, 1.15f, 1.2f, 1.25f, 1.3f,
+    1.4f, 1.5f, 1.75f, 2f, 2.5f, 3f, 3.5f, 4f
+)
+
 /**
- * Speed as a glass card that morphs open: big rolling number, a ruler to slide, quick presets and the Auto Pitch switch.
- * Auto Pitch ON: pitch follows the speed. OFF: the original pitch is kept at every speed.
+ * Speed as a glass card that morphs open: big rolling number, a ruler to slide (ticks of 0.05x with soft clicks) and
+ * quick presets. Pitch always follows the speed.
  */
 @Composable
 fun GlassSpeedMenu(s: AppState, open: Boolean, anchor: Rect?, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
-    val pxPerTenth = with(density) { RulerStep.toPx() }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val pxPerTick = with(density) { RulerStep.toPx() }
     var raw by remember { mutableFloatStateOf(s.tempo) }
-    var lastN by remember { mutableIntStateOf(Math.round(s.tempo * 10f)) }
+    var lastN by remember { mutableIntStateOf(Math.round(s.tempo * 20f)) }
     var job by remember { mutableStateOf<Job?>(null) }
-    LaunchedEffect(open) { if (open) { raw = s.tempo; lastN = Math.round(s.tempo * 10f) } }
+    LaunchedEffect(open) {
+        if (open) {
+            ClickSounds.init(ctx)
+            raw = s.tempo
+            lastN = Math.round(s.tempo * 20f)
+        }
+    }
 
     fun commit(v: Float) {
         val c = v.coerceIn(0.2f, 4f)
         raw = c
-        val n = Math.round(c * 10f)
+        val n = Math.round(c * 20f)
         if (n != lastN) {
             lastN = n
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            ClickSounds.tick(n % 10 == 0)
         }
-        val t = n / 10f
+        val t = n / 20f
         if (Math.abs(t - s.tempo) > 0.001f) {
             s.tempo = t
             s.applyTempoPitch()
@@ -399,7 +410,9 @@ fun GlassSpeedMenu(s: AppState, open: Boolean, anchor: Rect?, onDismiss: () -> U
     fun goTo(t: Float) {
         job?.cancel()
         job = scope.launch {
-            lastN = Math.round(t * 10f)
+            lastN = Math.round(t * 20f)
+            ClickSounds.tick(true)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             s.tempo = t
             s.applyTempoPitch()
             animate(raw, t, animationSpec = tween(420, easing = FastOutSlowInEasing)) { v, _ -> raw = v }
@@ -413,17 +426,17 @@ fun GlassSpeedMenu(s: AppState, open: Boolean, anchor: Rect?, onDismiss: () -> U
                 Animatable(0f).animateDecay(-vel, exponentialDecay<Float>(frictionMultiplier = 2.4f)) {
                     val d = value - last
                     last = value
-                    commit(raw + d / pxPerTenth * 0.1f)
+                    commit(raw + d / pxPerTick * 0.05f)
                 }
             }
-            val t = Math.round(raw * 10f) / 10f
+            val t = Math.round(raw * 20f) / 20f
             animate(raw, t, animationSpec = tween(160)) { x, _ -> raw = x }
         }
     }
 
     val cfg = LocalConfiguration.current
     val w = minOf(cfg.screenWidthDp - 28, 380).dp
-    MorphPopup(open, anchor, w, 392.dp, onDismiss) { pv ->
+    MorphPopup(open, anchor, w, 336.dp, onDismiss) { pv ->
         Column(
             Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -454,42 +467,17 @@ fun GlassSpeedMenu(s: AppState, open: Boolean, anchor: Rect?, onDismiss: () -> U
                     onRelease = { v -> release(v) }
                 )
             }
-            Reveal(pv, 3, Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0.8f, 1f, 1.2f, 1.5f, 2f).forEach { v ->
+            Reveal(pv, 3, Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SpeedPresets.forEach { v ->
                         SpeedChip(
                             (if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()) + "x",
-                            Math.abs(s.tempo - v) < 0.001f, s.accent, Modifier.weight(1f)
+                            Math.abs(s.tempo - v) < 0.001f, s.accent
                         ) { goTo(v) }
                     }
-                }
-            }
-            Reveal(pv, 4, Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                        .background(Color.White.copy(alpha = 0.07f))
-                        .clickable { s.changeAutoPitch(!s.autoPitch) }
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Auto Pitch", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (s.autoPitch) "Pitch follows speed" else "Original pitch kept",
-                            color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp
-                        )
-                    }
-                    Switch(
-                        checked = s.autoPitch,
-                        onCheckedChange = { s.changeAutoPitch(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = s.accent,
-                            uncheckedThumbColor = Color.White.copy(alpha = 0.8f),
-                            uncheckedTrackColor = Color.White.copy(alpha = 0.18f),
-                            uncheckedBorderColor = Color.Transparent
-                        )
-                    )
                 }
             }
         }

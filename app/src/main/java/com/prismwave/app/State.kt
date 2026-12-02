@@ -117,14 +117,7 @@ class AppState(private val ctx: Context) {
     var tempo by mutableStateOf(1f)
     var pitch by mutableStateOf(1f)
 
-    // Auto Pitch ON: pitch follows the speed. OFF: the original pitch is kept at any speed.
-    var autoPitch by mutableStateOf(prefs.getBoolean("autoPitch", false))
-    fun changeAutoPitch(v: Boolean) {
-        autoPitch = v
-        prefs.edit().putBoolean("autoPitch", v).apply()
-        applyTempoPitch()
-    }
-
+    // pitch always follows the speed (Auto Pitch is always on); [pitch] is only an extra offset, 1 = none
     // speed and pitch glide to the new values in small steps, so the audio never jumps or crackles
     private val rampHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var rampSpeed = -1f
@@ -133,7 +126,7 @@ class AppState(private val ctx: Context) {
         override fun run() {
             val c = controller ?: return
             val tSpeed = tempo.coerceIn(0.2f, 4f)
-            val tPitch = (if (autoPitch) tempo else pitch).coerceIn(0.2f, 4f)
+            val tPitch = (tempo * pitch).coerceIn(0.2f, 4f)
             if (rampSpeed < 0f) {
                 rampSpeed = c.playbackParameters.speed
                 rampPitch = c.playbackParameters.pitch

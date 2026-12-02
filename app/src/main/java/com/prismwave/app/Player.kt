@@ -902,7 +902,7 @@ private fun AlbumBody(s: AppState, song: Song, onMenu: () -> Unit, onAdd: () -> 
     val total = song.seconds.coerceAtLeast(1).toFloat()
     val coverShape = RoundedCornerShape(20.dp)
     Box(Modifier.fillMaxSize()) {
-    CoverBlurBackdrop(song)
+    PlayerBackdrop(s, song)
     Column(
         Modifier
             .fillMaxSize()
@@ -1299,7 +1299,7 @@ private fun VinylBody(
     val line1 = if (idx >= 0) lines[idx].text.ifEmpty { "..." } else song.title
     val line2 = if (idx >= 0) (lines.getOrNull(idx + 1)?.text ?: song.artist) else song.artist
     Box(Modifier.fillMaxSize()) {
-        CoverBlurBackdrop(song)
+        PlayerBackdrop(s, song)
         // a huge record, pushed to the right so the screen edge cuts it off
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val d = maxWidth * 1.22f
@@ -2119,6 +2119,27 @@ private fun PosterBody(s: AppState, song: Song, onMenu: () -> Unit, onAdd: () ->
 
 
 /** The album cover, blurred, filling the screen (no glow): used behind the Album and Vinyl players. */
+/** The blurred backdrop of the player and the lyrics: the blurred video in video mode, the blurred cover otherwise. */
+@Composable
+fun PlayerBackdrop(s: AppState, song: Song) {
+    if (VideoSync.showVideo(song) && !Opts.lite) {
+        Box(Modifier.fillMaxSize().background(Night)) {
+            VideoStage(s, song, Modifier.fillMaxSize().blur(44.dp), low = true)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.28f),
+                        0.55f to Color.Black.copy(alpha = 0.38f),
+                        1f to Color.Black.copy(alpha = 0.62f)
+                    )
+                )
+            )
+        }
+    } else {
+        CoverBlurBackdrop(song)
+    }
+}
+
 @Composable
 fun CoverBlurBackdrop(song: Song) {
     Box(Modifier.fillMaxSize().background(Night)) {

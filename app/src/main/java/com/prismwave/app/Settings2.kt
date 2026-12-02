@@ -1173,8 +1173,8 @@ private fun PfAppearancePage(s: AppState) {
             OpenAnim.set(navCtx, it)
         }
         PfChoice(
-            Icons.Rounded.Speed, "Progress bar style", listOf("Wave", "Material 3", "Line", "Pill", "Dotted"), SeekPrefs.style, a,
-            "Wave moves while music plays. Material 3 is the standard slider. Line, Pill and Dotted are PrismWave's own."
+            Icons.Rounded.Speed, "Progress bar style", listOf("Squiggle", "Pill handle", "Waveform", "Glow line", "Thick pill"), SeekPrefs.style, a,
+            "Squiggle waves while music plays (like Android's media controls). Pill handle shows the time while you slide. Waveform is made of bars. Glow line and Thick pill are clean and soft."
         ) {
             SeekPrefs.set(navCtx, it)
         }

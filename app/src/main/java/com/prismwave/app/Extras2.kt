@@ -49,7 +49,7 @@ import kotlin.math.sin
 
 // ------------------------------------------------------------ progress bar styles
 
-// 0 = Wave, 1 = Material 3, 2 = Line, 3 = Pill, 4 = Dotted, 5 = Apple Music
+// 0 = Squiggle, 1 = Pill handle, 2 = Waveform, 3 = Glow line, 4 = Thick pill
 object SeekPrefs {
     var style by mutableStateOf(0)
     private var loaded = false
@@ -58,12 +58,11 @@ object SeekPrefs {
         if (loaded) return
         loaded = true
         val sp = ctx.getSharedPreferences("prismwave", 0)
-        // everyone moves once to the Material 3 progress bar, after that the choice is theirs
-        if (!sp.getBoolean("seekM3", false)) {
-            sp.edit().putInt("seekStyle", 1).putBoolean("seekM3", true).apply()
+        // the old bars were all replaced: everyone starts on the new Squiggle bar, after that the choice is theirs
+        if (!sp.getBoolean("seekNew", false)) {
+            sp.edit().putInt("seekStyle", 0).putBoolean("seekNew", true).apply()
         }
-        // the Apple Music bar was removed: anyone who had it goes to Material 3
-        style = sp.getInt("seekStyle", 1).let { if (it == 5) 1 else it }
+        style = sp.getInt("seekStyle", 0).coerceIn(0, 4)
     }
 
     fun set(ctx: Context, v: Int) {
@@ -95,36 +94,14 @@ fun StyledSeekBar(s: AppState, total: Float, color: Color, modifier: Modifier = 
     val song = s.current
     Column(modifier.fillMaxWidth().controlGlow(color), horizontalAlignment = Alignment.CenterHorizontally) {
         val onSeek: (Float) -> Unit = { s.seekTo(it) }
+        val seed = song?.id?.hashCode() ?: 1
+        val light = androidx.compose.ui.graphics.lerp(color, Color.White, 0.35f)
         when (SeekPrefs.style) {
-            1 -> M3Seek({ s.position }, total, onSeek, color)
-            2 -> CanvasSeek({ s.position }, total, onSeek, 18.dp) { frac, drag ->
-                val cy = size.height / 2f
-                val st = 3.dp.toPx()
-                drawLine(color.copy(alpha = 0.25f), Offset(0f, cy), Offset(size.width, cy), st, StrokeCap.Round)
-                drawLine(color, Offset(0f, cy), Offset(size.width * frac, cy), st, StrokeCap.Round)
-                drawCircle(color, if (drag) 8.dp.toPx() else 5.dp.toPx(), Offset(size.width * frac, cy))
-            }
-            3 -> CanvasSeek({ s.position }, total, onSeek, 26.dp) { frac, drag ->
-                val h = if (drag) 16.dp.toPx() else 12.dp.toPx()
-                val top = (size.height - h) / 2f
-                drawRoundRect(color.copy(alpha = 0.22f), Offset(0f, top), Size(size.width, h), CornerRadius(h / 2f))
-                val w = (size.width * frac).coerceAtLeast(h)
-                drawRoundRect(color, Offset(0f, top), Size(w, h), CornerRadius(h / 2f))
-            }
-            4 -> CanvasSeek({ s.position }, total, onSeek, 26.dp) { frac, drag ->
-                val gap = 10.dp.toPx()
-                val n = (size.width / gap).toInt().coerceAtLeast(2)
-                val cy = size.height / 2f
-                for (i in 0..n) {
-                    val x = size.width * i / n
-                    val on = x <= size.width * frac
-                    val r = if (on) 2.6.dp.toPx() else 1.8.dp.toPx()
-                    drawCircle(if (on) color else color.copy(alpha = 0.3f), r, Offset(x, cy))
-                }
-                drawCircle(color, if (drag) 9.dp.toPx() else 6.dp.toPx(), Offset(size.width * frac, cy))
-            }
-            5 -> AppleSeek(s, total, if (song != null) rememberArtColor(song) else color)
-            else -> WaveSeekBar({ s.position }, total, onSeek, color, Modifier.fillMaxWidth(), s.playing)
+            1 -> PillSeek({ s.position }, total, onSeek, color, light)
+            2 -> WaveformSeek({ s.position }, total, onSeek, color, seed)
+            3 -> GlowSeek({ s.position }, total, onSeek, color, light)
+            4 -> ThickPillSeek({ s.position }, total, onSeek, color, light)
+            else -> SquiggleSeek({ s.position }, total, onSeek, color, s.playing)
         }
     }
 }

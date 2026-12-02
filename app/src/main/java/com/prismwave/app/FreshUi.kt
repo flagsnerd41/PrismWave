@@ -231,6 +231,25 @@ private fun PlEnter(
     ) { content() }
 }
 
+/** one layer of the progressive blur: a blurred copy of the cover that fades in between [from] and [to] (0..1 of the height) */
+@Composable
+private fun BlurBand(song: Song, radius: androidx.compose.ui.unit.Dp, from: Float, to: Float) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Transparent, from to Color.Transparent, to to Color.Black, 1f to Color.Black),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+    ) {
+        Cover(song, Modifier.fillMaxSize().blur(radius), 0.dp, 120.sp, quality = 500)
+    }
+}
+
 @Composable
 fun PlaylistScreen2(s: AppState, id: String) {
     val pl = s.playlists.find { it.id == id }
@@ -301,25 +320,10 @@ fun PlaylistScreen2(s: AppState, id: String) {
                 Box(Modifier.fillMaxWidth().height(coverH)) {
                     if (first != null) {
                         Cover(first, Modifier.fillMaxSize(), 0.dp, 120.sp, quality = 1000)
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                                .drawWithContent {
-                                    drawContent()
-                                    drawRect(
-                                        Brush.verticalGradient(
-                                            0f to Color.Transparent,
-                                            0.30f to Color.Transparent,
-                                            0.60f to Color.Black,
-                                            1f to Color.Black
-                                        ),
-                                        blendMode = BlendMode.DstIn
-                                    )
-                                }
-                        ) {
-                            Cover(first, Modifier.fillMaxSize().blur(60.dp), 0.dp, 120.sp, quality = 600)
-                        }
+                        // progressive blur: the lower the cover, the blurrier, melting softly into the page
+                        BlurBand(first, 10.dp, 0.50f, 0.76f)
+                        BlurBand(first, 26.dp, 0.66f, 0.90f)
+                        BlurBand(first, 46.dp, 0.82f, 1f)
                     } else {
                         Box(Modifier.fillMaxSize().background(CardBg2))
                     }
@@ -423,7 +427,7 @@ fun PlaylistScreen2(s: AppState, id: String) {
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Cover(first, Modifier.size(58.dp), 8.dp, 18.sp)
+                        Cover(first, Modifier.size(78.dp), 12.dp, 22.sp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Start with", color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
@@ -512,7 +516,7 @@ fun PlaylistScreen2(s: AppState, id: String) {
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Cover(song, Modifier.size(46.dp), 6.dp, 16.sp)
+                        Cover(song, Modifier.size(62.dp), 9.dp, 18.sp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
