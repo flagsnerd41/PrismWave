@@ -490,7 +490,7 @@ fun SeekBar(
             },
         contentAlignment = Alignment.CenterStart
     ) {
-        val frostTrack = LocalBackdrop.current != null
+        val frostTrack = LocalBackdrop.current != null && LocalPlayerFrost.current
         Box(
             Modifier
                 .fillMaxWidth()
@@ -525,7 +525,7 @@ private fun TimeLabels(s: AppState, total: Float) {
     Row(
         Modifier
             .fillMaxWidth()
-            .brightGlass(RoundedCornerShape(16.dp), glassArt)
+            .brightGlass(RoundedCornerShape(16.dp), glassArt, always = true)
             .padding(horizontal = 12.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -1096,7 +1096,10 @@ private fun ImmersiveBody(
             )
         }
         }
-        androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides (if (frostOn) frostBackdrop else null)) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalBackdrop provides (if (frostOn) frostBackdrop else null),
+            LocalPlayerFrost provides frostOn
+        ) {
         Column(
             Modifier
                 .fillMaxSize()

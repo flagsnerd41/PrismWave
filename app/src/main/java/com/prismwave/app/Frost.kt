@@ -27,6 +27,9 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
 
+/** true only where the Backdrop is a copy of the player's own background (not the screen behind the player) */
+val LocalPlayerFrost = androidx.compose.runtime.compositionLocalOf { false }
+
 /** switch for the frosted player controls (the blur behind the icon pill and the time row) */
 object FrostPrefs {
     var controls by mutableStateOf(true)
@@ -91,7 +94,7 @@ fun Modifier.frosted(
  * without one it is a soft glossy tint. [always] false: draws nothing when there is no Backdrop.
  */
 fun Modifier.brightGlass(shape: Shape, art: Color, always: Boolean = false): Modifier = composed {
-    val hasBackdrop = LocalBackdrop.current != null
+    val hasBackdrop = LocalBackdrop.current != null && LocalPlayerFrost.current
     if (!hasBackdrop && !always) return@composed this
     val light = lerp(art, Color.White, 0.55f)
     this
