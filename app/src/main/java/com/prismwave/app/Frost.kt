@@ -2,6 +2,9 @@ package com.prismwave.app
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,4 +84,20 @@ fun Modifier.frosted(
             }
         }
         .background(tint)
+}
+
+/**
+ * Bright, colorful liquid glass tinted by the cover color. With a Backdrop the glass blurs what is behind it;
+ * without one it is a soft glossy tint. [always] false: draws nothing when there is no Backdrop.
+ */
+fun Modifier.brightGlass(shape: Shape, art: Color, always: Boolean = false): Modifier = composed {
+    val hasBackdrop = LocalBackdrop.current != null
+    if (!hasBackdrop && !always) return@composed this
+    val light = lerp(art, Color.White, 0.55f)
+    this
+        .then(
+            if (hasBackdrop) Modifier.frosted(shape, light.copy(alpha = 0.40f), 0.6f)
+            else Modifier.clip(shape).background(Brush.verticalGradient(listOf(light.copy(alpha = 0.36f), light.copy(alpha = 0.20f))))
+        )
+        .border(0.8.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f))), shape)
 }

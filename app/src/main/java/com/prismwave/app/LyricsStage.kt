@@ -327,7 +327,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
         // 3. the half view lyrics: the line that plays is clear, the next ones fade and blur away
         Box(
             Modifier
-                .floatingBox { floatArrayOf(24f * dp, halfH + 6f * dp, wPx - 48f * dp, (hPx - halfH - 130f * dp).coerceAtLeast(1f)) }
+                .floatingBox { floatArrayOf(24f * dp, halfH + 6f * dp, wPx - 48f * dp, (hPx - halfH - 30f * dp).coerceAtLeast(1f)) }
                 .graphicsLayer {
                     val v = st()
                     val m = (v - 1f).coerceIn(0f, 1f)
@@ -571,7 +571,9 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                         .fillMaxWidth()
                         .onSizeChanged { ctlH = it.height }
                         .lyricsControlsFade(ctl)
-                        .padding(horizontal = 24.dp, vertical = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .brightGlass(RoundedCornerShape(32.dp), art, always = true)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     SeekBar({ s.position }, total, { s.seekTo(it) }, Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -702,7 +704,18 @@ private fun HalfLyrics(lines: List<LyricLine>, idx: Int, still: Boolean) {
         }
     }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                // the last lines melt away softly instead of being cut off
+                val len = 110.dp.toPx()
+                drawRect(
+                    brush = Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - len, endY = size.height),
+                    blendMode = BlendMode.DstIn
+                )
+            },
         state = ls,
         userScrollEnabled = false,
         verticalArrangement = Arrangement.spacedBy(14.dp)

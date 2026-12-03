@@ -521,11 +521,12 @@ private fun TimeLabels(s: AppState, total: Float) {
     }
     val pos = s.position.coerceIn(0f, total)
     val badge = s.current?.let { StreamMeta.byUrl[it.url] }
+    val glassArt = s.current?.let { rememberArtColor(it) } ?: Color.White
     Row(
         Modifier
             .fillMaxWidth()
-            .frosted(RoundedCornerShape(14.dp), Color.White.copy(alpha = 0.07f), 1f, needBackdrop = true)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .brightGlass(RoundedCornerShape(16.dp), glassArt)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
