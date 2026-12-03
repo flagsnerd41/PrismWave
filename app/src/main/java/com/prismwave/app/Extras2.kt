@@ -168,11 +168,7 @@ fun StreamChip(song: Song) {
         color = Color.White.copy(alpha = 0.8f),
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier
-            .padding(bottom = 6.dp)
-            .clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = 0.14f))
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+        modifier = Modifier.padding(bottom = 6.dp)
     )
 }
 

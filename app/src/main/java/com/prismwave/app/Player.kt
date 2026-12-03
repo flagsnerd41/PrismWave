@@ -490,12 +490,15 @@ fun SeekBar(
             },
         contentAlignment = Alignment.CenterStart
     ) {
+        val frostTrack = LocalBackdrop.current != null
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(h)
-                .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.28f))
+                .then(
+                    if (frostTrack) Modifier.frosted(RoundedCornerShape(50), Color.White.copy(alpha = 0.22f), 0.8f)
+                    else Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.28f))
+                )
         )
         Box(
             Modifier
@@ -518,7 +521,14 @@ private fun TimeLabels(s: AppState, total: Float) {
     }
     val pos = s.position.coerceIn(0f, total)
     val badge = s.current?.let { StreamMeta.byUrl[it.url] }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .frosted(RoundedCornerShape(14.dp), Color.White.copy(alpha = 0.07f), 1f, needBackdrop = true)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(fmt(pos.toInt()), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         if (badge != null) {
             Text(
@@ -526,11 +536,7 @@ private fun TimeLabels(s: AppState, total: Float) {
                 color = Color.White.copy(alpha = 0.8f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .padding(horizontal = 12.dp, vertical = 3.dp)
+                maxLines = 1
             )
         }
         Text("-" + fmt((total - pos).toInt()), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
@@ -636,7 +642,7 @@ fun FullPlayer(s: AppState) {
     BackHandler(enabled = PlayerStage.stage > 0) { PlayerStage.back() }
     // the player is not blurred any more when the menu opens; it is recorded so the liquid glass menu can bend it
     val menuLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-    val menuBackdrop = remember { Backdrop(menuLayer) }
+    val menuBackdrop = remember { Backdrop(menuLayer).also { it.radius = 220f } }
     val lyShift by animateFloatAsState(
         if (Pages.open == "lyrics") 1f else 0f,
         tween(520, easing = FastOutSlowInEasing),
@@ -1002,8 +1008,22 @@ private fun ImmersiveBody(
             1f to Color.Transparent
         )
     }
+    val frostLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val frostBackdrop = remember { Backdrop(frostLayer).also { it.radius = 160f } }
+    val frostOn = FrostPrefs.controls && !Opts.lite && android.os.Build.VERSION.SDK_INT >= 31
     BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
         val stageHeight = maxHeight * 0.60f
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onSizeChanged { frostBackdrop.size = it }
+                .then(
+                    if (frostOn) Modifier.drawWithContent {
+                        frostLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(frostLayer)
+                    } else Modifier
+                )
+        ) {
         // blurred backdrop that fills the whole screen
         if (VideoSync.showVideo(song) && VideoPrefs.liveBackdrop) {
             VideoStage(s, song, Modifier.fillMaxSize().blur(backBlur), low = true)
@@ -1074,6 +1094,8 @@ private fun ImmersiveBody(
                 )
             )
         }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides (if (frostOn) frostBackdrop else null)) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -1114,8 +1136,7 @@ private fun ImmersiveBody(
                 }
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.16f))
+                        .frosted(RoundedCornerShape(50), Color.White.copy(alpha = 0.10f), 1.2f, base = Color.White.copy(alpha = 0.16f))
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1132,6 +1153,7 @@ private fun ImmersiveBody(
                 PlayerIcon(Icons.Rounded.FormatListBulleted, Color.White) { onQueue() }
             }
             Spacer(Modifier.height(8.dp))
+        }
         }
     }
 }

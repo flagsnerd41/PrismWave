@@ -201,7 +201,7 @@ fun MorphPopup(
                     .size(w, h)
                     .shadow(18.dp * f, shape)
                     .clip(shape)
-                    .background(Brush.verticalGradient(listOf(Color(0xF02C2C30), Color(0xF01C1C20))))
+                    .frosted(shape, Color(0xFF1C1C20).copy(alpha = 0.50f), 1.5f, popup = true, base = Color(0xFF1C1C20))
                     .border(
                         0.8.dp,
                         Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.07f))),
@@ -355,10 +355,10 @@ fun GlassMorphMenu(
 private fun SpeedChip(label: String, on: Boolean, accent: Color, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (on) accent else Color.White.copy(alpha = 0.10f))
+            .clip(RoundedCornerShape(26.dp))
+            .background(if (on) accent else Color.White.copy(alpha = 0.12f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = if (on) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -421,9 +421,9 @@ fun GlassSpeedMenu(s: AppState, open: Boolean, anchor: Rect?, onDismiss: () -> U
     fun release(vel: Float) {
         job?.cancel()
         job = scope.launch {
-            if (Math.abs(vel) > 250f) {
+            if (Math.abs(vel) > 500f) {
                 var last = 0f
-                Animatable(0f).animateDecay(-vel, exponentialDecay<Float>(frictionMultiplier = 2.4f)) {
+                Animatable(0f).animateDecay(-vel, exponentialDecay<Float>(frictionMultiplier = 5f)) {
                     val d = value - last
                     last = value
                     commit(raw + d / pxPerTick * 0.05f)
@@ -436,7 +436,7 @@ fun GlassSpeedMenu(s: AppState, open: Boolean, anchor: Rect?, onDismiss: () -> U
 
     val cfg = LocalConfiguration.current
     val w = minOf(cfg.screenWidthDp - 28, 380).dp
-    MorphPopup(open, anchor, w, 336.dp, onDismiss) { pv ->
+    MorphPopup(open, anchor, w, 340.dp, onDismiss) { pv ->
         Column(
             Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -456,10 +456,7 @@ fun GlassSpeedMenu(s: AppState, open: Boolean, anchor: Rect?, onDismiss: () -> U
             Reveal(pv, 1, Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { RollingSpeed(s.tempo, s.accent) }
             }
-            Reveal(pv, 2, Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { RulerPointer(s.accent) }
-            }
-            Reveal(pv, 2, Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            Reveal(pv, 2, Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 SpeedRuler(
                     value = { raw },
                     accent = s.accent,

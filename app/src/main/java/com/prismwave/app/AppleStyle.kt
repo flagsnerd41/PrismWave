@@ -157,11 +157,7 @@ fun AppleTimeLabels(s: AppState, total: Float, art: Color) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(fmt(pos.toInt()), color = c, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         if (badge != null) Text(
-            badge, color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(appleBase(art).copy(alpha = 0.22f))
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+            badge, color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
         )
         Text("-" + fmt((total - pos).toInt()), color = c, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }

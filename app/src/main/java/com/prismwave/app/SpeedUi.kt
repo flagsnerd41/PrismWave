@@ -9,6 +9,10 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -36,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** distance between two ruler ticks (one tick = 0.05x) */
-val RulerStep = 12.dp
+val RulerStep = 22.dp
 
 // ------------------------------------------------------------ rolling number wheel
 
@@ -150,34 +154,55 @@ fun SpeedRuler(
     val paint = remember {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textAlign = android.graphics.Paint.Align.CENTER }
     }
-    Canvas(
+    val cardShape = RoundedCornerShape(26.dp)
+    Box(
         modifier
             .fillMaxWidth()
-            .height(84.dp)
-            .draggable(dragState, Orientation.Horizontal, onDragStopped = { v -> release(v) })
+            .height(96.dp)
+            .frosted(cardShape, Color.White.copy(alpha = 0.07f), 0.8f, popup = true, base = Color.White.copy(alpha = 0.06f))
+            .border(
+                0.8.dp,
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.05f))),
+                cardShape
+            )
     ) {
-        val cx = size.width / 2f
-        val v20 = value() * 20f
-        val half = (cx / pxPer).toInt() + 2
-        val from = Math.floor(v20.toDouble()).toInt() - half
-        val to = from + half * 2 + 2
-        paint.textSize = 13.sp.toPx()
-        for (t in from..to) {
-            if (t < 4 || t > 80) continue
-            val x = cx + (t - v20) * pxPer
-            val d = Math.abs(x - cx) / cx
-            val a = (1f - d * d * 0.9f).coerceIn(0.1f, 1f)
-            val major = t % 10 == 0
-            val mid = t % 2 == 0
-            val h = if (major) 42.dp.toPx() else if (mid) 30.dp.toPx() else 20.dp.toPx()
-            drawLine(accent.copy(alpha = 0.75f * a), Offset(x, 0f), Offset(x, h), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-            if (major) {
-                paint.color = android.graphics.Color.argb((a * 200).toInt(), 255, 255, 255)
-                drawContext.canvas.nativeCanvas.drawText(
-                    String.format(java.util.Locale.US, "%.1f", t / 20f), x, h + 20.dp.toPx(), paint
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .draggable(dragState, Orientation.Horizontal, onDragStopped = { v -> release(v) })
+        ) {
+            val cx = size.width / 2f
+            val v20 = value() * 20f
+            val half = (cx / pxPer).toInt() + 2
+            val from = Math.floor(v20.toDouble()).toInt() - half
+            val to = from + half * 2 + 2
+            val top = 16.dp.toPx()
+            paint.textSize = 13.sp.toPx()
+            for (t in from..to) {
+                if (t < 4 || t > 80) continue
+                val x = cx + (t - v20) * pxPer
+                val d = Math.abs(x - cx) / cx
+                val a = (1f - d * d).coerceIn(0.06f, 1f)
+                val major = t % 10 == 0
+                val mid = t % 2 == 0
+                val h = if (major) 34.dp.toPx() else if (mid) 24.dp.toPx() else 15.dp.toPx()
+                drawLine(
+                    Color.White.copy(alpha = (if (major) 0.8f else 0.5f) * a),
+                    Offset(x, top), Offset(x, top + h),
+                    strokeWidth = (if (major) 3.2.dp else 2.4.dp).toPx(), cap = StrokeCap.Round
                 )
+                if (major) {
+                    paint.color = android.graphics.Color.argb((a * 210).toInt(), 255, 255, 255)
+                    drawContext.canvas.nativeCanvas.drawText(
+                        String.format(java.util.Locale.US, "%.1f", t / 20f), x, top + h + 20.dp.toPx(), paint
+                    )
+                }
             }
+            // the middle mark: a rounded bar with a soft glow
+            val y0 = 8.dp.toPx()
+            val y1 = 58.dp.toPx()
+            drawLine(accent.copy(alpha = 0.22f), Offset(cx, y0), Offset(cx, y1), strokeWidth = 11.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(accent, Offset(cx, y0), Offset(cx, y1), strokeWidth = 4.5.dp.toPx(), cap = StrokeCap.Round)
         }
-        drawLine(accent, Offset(cx, 0f), Offset(cx, 48.dp.toPx()), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
     }
 }
