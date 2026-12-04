@@ -1300,6 +1300,32 @@ private fun PfAppearancePage(s: AppState) {
             StudioPrefs.save()
         }
     }
+    PfLabel("Christmas", a)
+    PfGroup {
+        PfChoice(
+            Icons.Rounded.AutoAwesome, "Christmas theme", listOf("Auto", "On", "Off"), XmasPrefs.mode, a,
+            "Auto turns it on Dec 1 and off after Jan 6"
+        ) {
+            XmasPrefs.mode = it
+            XmasPrefs.save()
+        }
+        PfSwitch(Icons.Rounded.AutoAwesome, "Snow", "Falls with your phone's tilt, piles up and gets plowed away", XmasPrefs.snow, a) {
+            XmasPrefs.snow = it
+            XmasPrefs.save()
+        }
+        PfSlider(
+            Icons.Rounded.Speed, "Snow amount", (XmasPrefs.intensity * 100).toInt().toString() + "%",
+            XmasPrefs.intensity, 0f..1f, a, { XmasPrefs.intensity = it }, { XmasPrefs.save() }
+        )
+        PfSwitch(Icons.Rounded.Speed, "Pause snow on low battery", "Stops at 15% or in battery saver. It also pauses in the background", XmasPrefs.pauseLow, a) {
+            XmasPrefs.pauseLow = it
+            XmasPrefs.save()
+        }
+        PfSwitch(Icons.Rounded.AutoAwesome, "Jingle bells", "A bell sound when the snowplow passes", XmasPrefs.bells, a) {
+            XmasPrefs.bells = it
+            XmasPrefs.save()
+        }
+    }
     PfLabel("Performance", a)
     PfGroup {
         PfSwitch(Icons.Rounded.Speed, "Reduce motion", "Fewer and shorter animations", s.reduceMotion, a) {

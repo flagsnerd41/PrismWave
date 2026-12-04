@@ -2,6 +2,7 @@ package com.prismwave.app
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Rect
 
@@ -328,10 +329,17 @@ fun Main(s: AppState) {
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .onGloballyPositioned {
+                        val pos = it.positionInRoot()
+                        XmasWorld.colTop = pos.y
+                        XmasWorld.left = pos.x
+                        XmasWorld.width = it.size.width.toFloat()
+                    },
                 verticalArrangement = Arrangement.spacedBy(NavPrefs.gap())
             ) {
                 NavCatScene(s)
+                DockSearchSlot(s)
                 MiniPlayerHold(s)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !(s.screen == Screen.Settings || s.openPlaylist != null),
@@ -339,6 +347,7 @@ fun Main(s: AppState) {
                     exit = fadeOut(tween(200))
                 ) { DockNav(s) }
             }
+            XmasOverlay(s)
             BackHandler(enabled = s.screen != Screen.Home || s.libraryOpen != null || s.openPlaylist != null) {
                 when {
                     MoodNav.playlist != null -> MoodNav.playlist = null

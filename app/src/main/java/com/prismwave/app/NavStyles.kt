@@ -89,15 +89,30 @@ object NavPrefs {
 fun DockNav(s: AppState) {
     when (NavPrefs.style) {
         1 -> NavBar2(s)
-        2 -> {
-            if (s.screen == Screen.Search) DockSearchField(s)
-            AppleNavBar(s)
-        }
-        else -> {
-            if (s.screen == Screen.Search) DockSearchField(s)
-            NavBar(s)
-        }
+        2 -> AppleNavBar(s)
+        else -> NavBar(s)
     }
+}
+
+// The typing box grows out of the round Search button (bottom right) up to the space above the mini player.
+@Composable
+fun DockSearchSlot(s: AppState) {
+    val show = s.screen == Screen.Search && NavPrefs.style != 1
+    androidx.compose.animation.AnimatedVisibility(
+        visible = show,
+        enter = androidx.compose.animation.scaleIn(
+            spring(dampingRatio = 0.78f, stiffness = 260f), initialScale = 0.12f,
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
+        ) + androidx.compose.animation.fadeIn(tween(200)) +
+            androidx.compose.animation.expandVertically(tween(380, easing = FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
+            androidx.compose.animation.slideInVertically(tween(420, easing = FastOutSlowInEasing)) { it * 2 },
+        exit = androidx.compose.animation.scaleOut(
+            tween(260, easing = FastOutSlowInEasing), targetScale = 0.12f,
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
+        ) + androidx.compose.animation.fadeOut(tween(180)) +
+            androidx.compose.animation.shrinkVertically(tween(300, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Bottom) +
+            androidx.compose.animation.slideOutVertically(tween(300, easing = FastOutSlowInEasing)) { it * 2 }
+    ) { DockSearchField(s) }
 }
 
 private fun goTo(s: AppState, screen: Screen) {

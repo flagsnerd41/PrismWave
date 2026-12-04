@@ -70,6 +70,7 @@ private const val C_FALL = 8
 private const val C_DIZZY = 9
 private const val C_SLIDE = 10
 private const val C_HANG = 11
+private const val C_SCARED = 12
 
 private const val TREE_X = 34f
 private const val TREE_H = 34f
@@ -103,6 +104,7 @@ private class CatBrain {
     var tilt = 0f
     var cool = 0f
     var shakeCool = 0f
+    var scaredUp = false
 
     private fun go(tx: Float, aft: Int) {
         target = tx.coerceIn(30f, max(40f, wDp - 20f))
@@ -219,6 +221,15 @@ private class CatBrain {
                 empty = 0f
             }
         }
+        // the snowplow truck comes: he runs to his tree and climbs up
+        if (XmasWorld.truckOn && (state == C_IDLE || state == C_WALK || state == C_EAT || state == C_PLAY || state == C_SLIDE || state == C_DOWN) &&
+            XmasWorld.truckFront > x && XmasWorld.truckFront - x < 190f
+        ) {
+            state = C_SCARED
+            timer = 0f
+            meow = 1.5f
+            yUp = 0f
+        }
         // tilt: gentle slope = he slides, phone on its side = he tries to climb and falls
         val onGround = state == C_IDLE || state == C_WALK || state == C_EAT || state == C_PLAY
         if (onGround) {
@@ -270,7 +281,8 @@ private class CatBrain {
                 if (abs(tilt) > 7f && cool <= 0f) {
                     cool = 8f
                     startFall(-tilt * 5f)
-                } else if ((playing && !night && timer > 14f) || timer > 60f) {
+                } else if ((playing && !night && timer > 14f) || timer > 60f || (!XmasWorld.truckOn && timer > 6f && XmasWorld.truckFront > 9000f && scaredUp)) {
+                    scaredUp = false
                     state = C_DOWN
                     timer = 0f
                 }
@@ -284,6 +296,21 @@ private class CatBrain {
                     state = C_IDLE
                     timer = 0f
                     idleFor = 3f + Random.nextFloat() * 3f
+                }
+            }
+            C_SCARED -> {
+                val tx = TREE_X + 40f
+                val dx = tx - x
+                val sp = 135f * dt
+                face = if (dx > 0f) 1 else -1
+                if (abs(dx) <= sp) {
+                    x = tx
+                    startX = x
+                    state = C_CLIMB
+                    scaredUp = true
+                    timer = 0f
+                } else {
+                    x += sp * (if (dx > 0f) 1f else -1f)
                 }
             }
             C_PLAY -> if (timer > 4.5f) {
@@ -480,7 +507,7 @@ fun NavCatScene(s: AppState) {
                     }
                     .background(Color.White, RoundedCornerShape(10.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
-            ) { Text("meow!", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(if (brain.state == C_SCARED) "eek!!" else "meow!", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -556,6 +583,13 @@ private fun DrawScope.drawScene(b: CatBrain, d: Float, playing: Boolean, accent:
         C_WALK -> {
             bodyRot = 6f * sin(t * 12f)
             bob = -2.5f * abs(sin(t * 12f))
+        }
+        C_SCARED -> {
+            eyes = 2
+            mouth = 1f
+            bodyRot = 9f * sin(t * 22f)
+            bob = -3.5f * abs(sin(t * 20f))
+            tailSw = sin(t * 18f)
         }
         C_EAT -> {
             headDy = 9f + 2.5f * abs(sin(t * 8f))

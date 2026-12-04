@@ -799,14 +799,14 @@ private fun BentoTile(
                 Cover(sg, Modifier.offset(x = (-14 * i).dp).size(34.dp).border(2.dp, Color(0xFF14111A), CircleShape), 17.dp, 12.sp)
             }
         }
-        Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 12.dp, bottom = 14.dp, top = 8.dp)) {
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
+                Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
-            ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp)) }
-            Spacer(Modifier.height(10.dp))
-            Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp)) }
+            Spacer(Modifier.height(6.dp))
+            Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -965,7 +965,7 @@ private fun LibraryMain(s: AppState) {
             }
             item {
                 Row(
-                    Modifier.appear(1).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(120.dp),
+                    Modifier.appear(1).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(132.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     LocalFilesAuto()
