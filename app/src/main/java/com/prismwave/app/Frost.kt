@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 
 /** true only where the Backdrop is a copy of the player's own background (not the screen behind the player) */
 val LocalPlayerFrost = androidx.compose.runtime.compositionLocalOf { false }
