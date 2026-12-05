@@ -572,7 +572,6 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                         .onSizeChanged { ctlH = it.height }
                         .lyricsControlsFade(ctl)
                         .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .brightGlass(RoundedCornerShape(32.dp), art, always = true)
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     SeekBar({ s.position }, total, { s.seekTo(it) }, Modifier.fillMaxWidth())

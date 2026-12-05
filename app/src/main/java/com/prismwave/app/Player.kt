@@ -525,7 +525,7 @@ private fun TimeLabels(s: AppState, total: Float) {
     Row(
         Modifier
             .fillMaxWidth()
-            .brightGlass(RoundedCornerShape(16.dp), glassArt, always = true)
+            .softPill(RoundedCornerShape(16.dp), glassArt)
             .padding(horizontal = 12.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -1048,6 +1048,7 @@ private fun ImmersiveBody(
             Modifier
                 .fillMaxWidth()
                 .height(stageHeight)
+                .onGloballyPositioned { StageCover.rect = it.boundsInRoot() }
                 .graphicsLayer { alpha = if (FlightState.busy) 0f else 1f }
                 .then(
                     if (VideoSync.showVideo(song)) Modifier else Modifier

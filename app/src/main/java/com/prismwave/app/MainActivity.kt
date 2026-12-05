@@ -366,7 +366,7 @@ fun Main(s: AppState) {
                 )
             }
             val morphOpen by remember { androidx.compose.runtime.derivedStateOf { PlayerMorph.p.value > 0.001f } }
-            val flight = TapCover.rect != null && !s.reduceMotion && OpenAnim.style == 1
+            val flight = remember(s.showPlayer) { TapCover.rect != null && !s.reduceMotion && OpenAnim.style == 1 }
             if (s.showPlayer || morphOpen) {
                 Box(
                     Modifier

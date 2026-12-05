@@ -177,6 +177,13 @@ private fun findLifecycleOwner(ctx: Context): androidx.lifecycle.LifecycleOwner?
 private const val BINS = 48
 private const val MAX_PILE = 7f
 
+// the pile fades to nothing near both ends, so no snow hangs over the rounded corners of the mini player
+private fun pileTaper(i: Int): Float {
+    val e = min(i, BINS - 1 - i)
+    val t = ((e - 1) / 7f).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
 // Snow that falls with the phone's tilt, piles up on the dock, and gets plowed away by a truck.
 @Composable
 fun XmasOverlay(s: AppState) {
@@ -341,17 +348,18 @@ fun XmasOverlay(s: AppState) {
         var any = false
         for (v in pile) if (v > 0.2f) any = true
         if (any) {
+            val tp = FloatArray(BINS) { pile[it] * pileTaper(it) }
             val path = Path()
             path.moveTo(left, ground)
             for (i in 0 until BINS) {
                 val x0 = left + i.toFloat() / BINS * sw
                 val x1 = left + (i + 1).toFloat() / BINS * sw
-                val prev = if (i > 0) pile[i - 1] else pile[i]
-                val cur = pile[i]
+                val prev = if (i > 0) tp[i - 1] else tp[i]
+                val cur = tp[i]
                 val ya = ground - ((prev + cur) / 2f) * d
                 val yb = ground - cur * d
                 path.lineTo(x0, ya)
-                path.quadraticBezierTo((x0 + x1) / 2f, yb - 0.8f * d, x1, ground - ((cur + (if (i < BINS - 1) pile[i + 1] else cur)) / 2f) * d)
+                path.quadraticBezierTo((x0 + x1) / 2f, yb - 0.8f * d, x1, ground - ((cur + (if (i < BINS - 1) tp[i + 1] else cur)) / 2f) * d)
             }
             path.lineTo(left + sw, ground)
             path.close()
