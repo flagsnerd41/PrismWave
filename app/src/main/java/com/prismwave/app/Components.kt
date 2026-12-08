@@ -45,6 +45,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
@@ -104,10 +106,10 @@ fun artUrl(url: String, px: Int): String = when {
 }
 
 /** Spring squish + tick on tap (Material expressive feel). */
-fun Modifier.bounceClick(onClick: () -> Unit): Modifier = pressable(0.88f, onClick)
+fun Modifier.bounceClick(onClick: () -> Unit): Modifier = pressable(0.9f, onClick)
 
 /** Gentler press effect for rows and big cards. */
-fun Modifier.softClick(onClick: () -> Unit): Modifier = pressable(0.96f, onClick)
+fun Modifier.softClick(onClick: () -> Unit): Modifier = pressable(0.975f, onClick)
 
 private fun Modifier.pressable(scaleTo: Float, onClick: () -> Unit): Modifier = composed {
     var pressed by remember { mutableStateOf(false) }
@@ -115,7 +117,7 @@ private fun Modifier.pressable(scaleTo: Float, onClick: () -> Unit): Modifier = 
     val cb by rememberUpdatedState(onClick)
     val scale by animateFloatAsState(
         targetValue = if (pressed && Opts.bounce) scaleTo else 1f,
-        animationSpec = spring(dampingRatio = 0.4f, stiffness = 500f),
+        animationSpec = if (pressed) spring(dampingRatio = 0.75f, stiffness = 900f) else spring(dampingRatio = 0.5f, stiffness = 420f),
         label = "bounce"
     )
     this
@@ -245,6 +247,8 @@ fun Glass(
                         val r = backdrop.radius * 0.4f * k
                         blurLayer.renderEffect = BlurEffect(r, r, TileMode.Clamp)
                         blurLayer.clip = true
+                        // vibrancy: the blurred backdrop is slightly more saturated, like iOS glass
+                        blurLayer.colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.45f) })
                         blurLayer.record(
                             this, layoutDirection,
                             IntSize((size.width * k).toInt().coerceAtLeast(1), (size.height * k).toInt().coerceAtLeast(1))
@@ -259,9 +263,10 @@ fun Glass(
                 }
             }
             .background(Surface2.copy(alpha = if (useBlur) alpha * 0.4f else alpha))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent)))
             .border(
-                1.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.05f))),
+                0.75.dp,
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.04f))),
                 shape
             ),
         content = content

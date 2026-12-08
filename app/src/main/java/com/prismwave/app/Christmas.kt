@@ -186,7 +186,7 @@ private fun pileTaper(i: Int): Float {
 
 // Snow that falls with the phone's tilt, piles up on the dock, and gets plowed away by a truck.
 @Composable
-fun XmasOverlay(s: AppState) {
+fun XmasOverlayOld(s: AppState) {
     val ctx = LocalContext.current
     remember { XmasPrefs.init(ctx); 0 }
     if (!XmasPrefs.active() || !XmasPrefs.snow) return
