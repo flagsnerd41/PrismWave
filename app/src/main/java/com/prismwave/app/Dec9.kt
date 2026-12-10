@@ -1,5 +1,8 @@
 package com.prismwave.app
 
+import android.os.Build
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.blur
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.animation.Crossfade
@@ -287,14 +290,22 @@ fun LyricsBgHost(s: AppState, song: Song, art: Color) {
     }
     when (Dec9Prefs.lyricsBg) {
         1 -> Box(Modifier.fillMaxSize()) {
+            // a real blurred copy of the cover (smooth, not a stretched tiny picture); old phones get a soft stretched copy
+            val realBlur = Build.VERSION.SDK_INT >= 31 && !Opts.lite
             Crossfade(targetState = song, animationSpec = tween(700), label = "lyBgBlur") { sg ->
-                Cover(sg, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }, 0.dp, 120.sp, quality = 48)
+                Box(Modifier.fillMaxSize().clipToBounds()) {
+                    Cover(
+                        sg,
+                        Modifier.fillMaxSize().graphicsLayer { scaleX = 1.3f; scaleY = 1.3f }.then(if (realBlur) Modifier.blur(64.dp) else Modifier),
+                        0.dp, 120.sp, quality = if (realBlur) 320 else 160
+                    )
+                }
             }
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)))
         }
         else -> Box(Modifier.fillMaxSize()) {
             Crossfade(targetState = song, animationSpec = tween(700), label = "lyBgCover") { sg ->
-                Cover(sg, Modifier.fillMaxSize(), 0.dp, 120.sp, quality = 600)
+                Cover(sg, Modifier.fillMaxSize(), 0.dp, 120.sp, quality = 1200)
             }
             Box(
                 Modifier.fillMaxSize().background(

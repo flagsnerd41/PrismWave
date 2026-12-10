@@ -1,5 +1,7 @@
 package com.prismwave.app
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import android.widget.Toast
 
@@ -367,6 +369,7 @@ fun SongRow(song: Song, s: AppState, from: List<Song> = listOf(song), playlistId
     val isCurrent = s.current?.id == song.id
     val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    var menuAnchor by remember { mutableStateOf<Rect?>(null) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -411,8 +414,8 @@ fun SongRow(song: Song, s: AppState, from: List<Song> = listOf(song), playlistId
             imageVector = Icons.Rounded.MoreVert,
             contentDescription = null,
             tint = TextDim,
-            modifier = Modifier.size(28.dp).clickable { menu = true }
+            modifier = Modifier.size(28.dp).onGloballyPositioned { menuAnchor = it.boundsInRoot() }.clickable { menu = true }
         )
     }
-    if (menu) SongMenu(song, s, playlistId) { menu = false }
+    SongMenuPopup(song, s, playlistId, menu, menuAnchor) { menu = false }
 }

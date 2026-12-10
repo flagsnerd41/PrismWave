@@ -1,5 +1,9 @@
 package com.prismwave.app
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clipToBounds
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
@@ -324,11 +328,30 @@ fun PlaylistScreen2(s: AppState, id: String) {
     }
     val showBar by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > coverHpx * 0.7f } }
     val barA by androidx.compose.animation.core.animateFloatAsState(if (showBar) 1f else 0f, tween(200), label = "plbar")
+    val listLayer = rememberGraphicsLayer()
+    val barLayer = rememberGraphicsLayer()
+    val blurBar = Build.VERSION.SDK_INT >= 31 && !Opts.lite
+    var hdrAnchor by remember { mutableStateOf<Rect?>(null) }
+    var barAnchor by remember { mutableStateOf<Rect?>(null) }
     Box(Modifier.fillMaxSize().background(bg)) {
-        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 220.dp)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.drawWithContent {
+                if (blurBar && barA > 0.01f) {
+                    // keep a copy of the page so the top bar can blur what scrolls under it
+                    listLayer.record(this, layoutDirection, IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))) {
+                        this@drawWithContent.drawContent()
+                    }
+                    drawLayer(listLayer)
+                } else {
+                    drawContent()
+                }
+            },
+            contentPadding = PaddingValues(bottom = 220.dp)
+        ) {
             // full screen cover, the lower part blurs smoothly into the page behind the title and buttons
             item {
-                Box(Modifier.fillMaxWidth().height(coverH)) {
+                Box(Modifier.fillMaxWidth().height(coverH).clipToBounds()) {
                     if (first != null) {
                       // the cover moves up slower than the page, and blurs and takes the page color as you scroll (like Apple Music)
                       Box(Modifier.fillMaxSize().graphicsLayer { translationY = scrollPx() * 0.4f }) {
@@ -366,7 +389,7 @@ fun PlaylistScreen2(s: AppState, id: String) {
                     ) {
                         PlainCircle(Icons.Rounded.ArrowBack) { s.openPlaylist = null }
                         Spacer(Modifier.weight(1f))
-                        PlainCircle(Icons.Rounded.MoreVert) { menu = true }
+                        Box(Modifier.onGloballyPositioned { hdrAnchor = it.boundsInRoot() }) { PlainCircle(Icons.Rounded.MoreVert) { menu = true } }
                     }
                     Column(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 8.dp),
@@ -495,6 +518,7 @@ fun PlaylistScreen2(s: AppState, id: String) {
                 val cur = s.current?.id == song.id
                 val down = DownloadStore.isDownloaded(song)
                 var rowMenu by remember { mutableStateOf(false) }
+                var rowAnchor by remember { mutableStateOf<Rect?>(null) }
                 val dragging = dragKey == song.id
                 Column(
                     (if (dragging) {
@@ -574,32 +598,43 @@ fun PlaylistScreen2(s: AppState, id: String) {
                                 Icons.Rounded.MoreVert,
                                 contentDescription = null,
                                 tint = Color.White.copy(alpha = 0.7f),
-                                modifier = Modifier.size(28.dp).clickable { rowMenu = true }
+                                modifier = Modifier.size(28.dp).onGloballyPositioned { rowAnchor = it.boundsInRoot() }.clickable { rowMenu = true }
                             )
                         }
                     }
                   }
                 }
-                if (rowMenu) SongMenu(song, s, pl.id) { rowMenu = false }
+                SongMenuPopup(song, s, pl.id, rowMenu, rowAnchor) { rowMenu = false }
             }
             if (pl.songs.isNotEmpty()) item { ArtistExtras(s, pl.songs) }
         }
         // small title bar that fades in once the cover has scrolled away
         if (barA > 0.01f) {
             Row(
-                Modifier.fillMaxWidth().graphicsLayer { alpha = barA }.background(bg).padding(top = statusPad).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().graphicsLayer { alpha = barA }
+                    .drawBehind {
+                        if (blurBar) {
+                            val r = 34.dp.toPx()
+                            barLayer.renderEffect = BlurEffect(r, r, TileMode.Clamp)
+                            barLayer.clip = true
+                            barLayer.record(this, layoutDirection, IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))) {
+                                drawLayer(listLayer)
+                            }
+                            drawLayer(barLayer)
+                            drawRect(bg.copy(alpha = 0.38f))
+                            drawRect(Color.White.copy(alpha = 0.07f), topLeft = Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                        } else {
+                            drawRect(bg)
+                        }
+                    }
+                    .padding(top = statusPad).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PlainCircle(Icons.Rounded.ArrowBack) { s.openPlaylist = null }
                 Text(pl.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-                PlainCircle(Icons.Rounded.MoreVert) { menu = true }
+                Box(Modifier.onGloballyPositioned { barAnchor = it.boundsInRoot() }) { PlainCircle(Icons.Rounded.MoreVert) { menu = true } }
             }
         }
     }
-    if (menu) {
-        LaunchedEffect(Unit) {
-            Pages.show("plmenu", null, pl.id)
-            menu = false
-        }
-    }
+    PlaylistMenuPopup(s, pl.id, menu, if (barA > 0.5f) barAnchor else hdrAnchor) { menu = false }
 }

@@ -254,7 +254,7 @@ fun LyricsScreen(s: AppState) {
                                     clip = true
                                 }
                         ) {
-                            Cover(song, Modifier.fillMaxSize(), 0.dp, 60.sp, quality = 600)
+                            Cover(song, Modifier.fillMaxSize(), 0.dp, 60.sp, quality = 1000)
                         }
                     } else if (sr == null) {
                         Cover(song, Modifier.fillMaxSize(), 10.dp, 16.sp)
