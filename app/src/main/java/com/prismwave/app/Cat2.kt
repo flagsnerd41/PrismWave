@@ -28,6 +28,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -77,7 +80,30 @@ private const val TREE_H = 34f
 private const val GRAVITY = 1500f
 
 // What the cat is doing and where he is, all in dp.
-private class CatBrain {
+internal object CatFlight {
+    var brain by mutableStateOf<CatBrain?>(null)
+}
+
+internal class CatBrain {
+    // shaken across the whole screen (px)
+    var flying by mutableStateOf(false)
+    var fx = 0f
+    var fy = 0f
+    var fvx = 0f
+    var fvy = 0f
+    var frot = 0f
+    var flyT = 0f
+    var calmT = 0f
+    var shakeT = 0f
+    var d = 3f
+    var stripX = 0f
+    var stripY = 0f
+    var stripOk = false
+    var gLowX = 0f
+    var gLowY = 9.8f
+    var linX = 0f
+    var linY = 0f
+
     var wDp = 340f
     var x = 150f
     var yUp = 0f
@@ -164,7 +190,25 @@ private class CatBrain {
 
     // the phone got shaken
     fun shaken(j: Float) {
+        if (flying) {
+            shakeT = 0f
+            return
+        }
         if (state == C_DRAG || state == C_FALL || shakeCool > 0f) return
+        if (j > 16f && stripOk && state != C_CLIMB && state != C_DOWN) {
+            shakeCool = 1.2f
+            flying = true
+            fx = stripX + x * d
+            fy = stripY + (75f - yUp) * d
+            fvx = (if (Random.nextBoolean()) 1f else -1f) * (300f + Random.nextFloat() * 300f) * d
+            fvy = -(700f + Random.nextFloat() * 500f) * d
+            frot = 0f
+            flyT = 0f
+            calmT = 0f
+            shakeT = 0f
+            meow = 1.2f
+            return
+        }
         shakeCool = 1.2f
         if (j > 24f && state != C_NAP && state != C_CLIMB && state != C_DOWN) {
             state = C_FALL
@@ -201,7 +245,56 @@ private class CatBrain {
         }
     }
 
+    // the cat flies around the whole screen with the phone's shakes, bounces off the edges and lands on the floor again
+    fun stepFlight(dt: Float, wPx: Float, floorY: Float) {
+        flyT += dt
+        shakeT += dt
+        val k = 95f * d
+        val g = 1900f * d
+        val gs = 9.8f
+        val ax = -linX * k + (-gLowX / gs) * g
+        val ay = linY * k + (gLowY / gs) * g
+        fvx += ax * dt
+        fvy += ay * dt
+        fvx *= (1f - 0.35f * dt)
+        fvy *= (1f - 0.20f * dt)
+        fx += fvx * dt
+        fy += fvy * dt
+        val r = 26f * d
+        val top = 62f * d
+        if (fx < r) { fx = r; fvx = -fvx * 0.55f; frot += 25f * (if (fvx > 0) 1 else -1) }
+        if (fx > wPx - r) { fx = wPx - r; fvx = -fvx * 0.55f; frot += 25f }
+        if (fy < top) { fy = top; fvy = -fvy * 0.5f }
+        var onFloor = false
+        if (fy >= floorY) {
+            fy = floorY
+            if (fvy > 120f * d) squash = 0.6f
+            fvy = -fvy * 0.42f
+            if (kotlin.math.abs(fvy) < 90f * d) { fvy = 0f; onFloor = true }
+            fvx *= 0.9f
+        }
+        // lean and flail with the speed
+        val want = (fvx / d * 0.07f).coerceIn(-40f, 40f) + 16f * sin(flyT * 16f) * (min(1f, kotlin.math.abs(fvx / d) / 400f))
+        frot += (want - frot) * min(1f, dt * 10f)
+        if (onFloor && kotlin.math.abs(fvx) < 40f * d && shakeT > 0.9f) calmT += dt else calmT = 0f
+        if (calmT > 0.5f || flyT > 12f) {
+            flying = false
+            x = ((fx - stripX) / d).coerceIn(18f, max(40f, wDp - 18f))
+            yUp = 0f
+            velUp = 0f
+            vx = 0f
+            state = C_DIZZY
+            dizzyFor = 2.2f
+            timer = 0f
+            frot = 0f
+        }
+    }
+
     fun update(dt: Float, playing: Boolean, night: Boolean) {
+        if (flying) {
+            anim += dt
+            return
+        }
         anim += dt
         timer += dt
         if (meow > 0f) meow -= dt
@@ -395,9 +488,14 @@ private class CatBrain {
 fun NavCatScene(s: AppState) {
     val ctx = LocalContext.current
     remember { LookPrefs.init(ctx); 0 }
-    if (LookPrefs.catOn) {
+    if (LookPrefs.catOn && !Opts.lite) {
         val d = LocalDensity.current.density
         val brain = remember { CatBrain() }
+        brain.d = d
+        androidx.compose.runtime.DisposableEffect(brain) {
+            CatFlight.brain = brain
+            onDispose { if (CatFlight.brain === brain) CatFlight.brain = null }
+        }
         var tick by remember { mutableStateOf(0L) }
         val still = s.reduceMotion || s.batterySaver || Opts.lite
         val hour = rememberHour()
@@ -428,6 +526,10 @@ fun NavCatScene(s: AppState) {
                     val az = e.values[2]
                     brain.tilt += (ax - brain.tilt) * 0.12f
                     val mag = sqrt(ax * ax + ay * ay + az * az)
+                    brain.gLowX += (ax - brain.gLowX) * 0.08f
+                    brain.gLowY += (ay - brain.gLowY) * 0.08f
+                    brain.linX = ax - brain.gLowX
+                    brain.linY = ay - brain.gLowY
                     val jerk = abs(mag - 9.8f)
                     if (jerk > 14f) brain.shaken(jerk)
                 }
@@ -435,7 +537,7 @@ fun NavCatScene(s: AppState) {
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             }
             if (!still && sm != null && sensor != null) {
-                sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_UI)
+                sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_GAME)
             }
             onDispose { sm?.unregisterListener(l) }
         }
@@ -450,6 +552,12 @@ fun NavCatScene(s: AppState) {
                 }
                 .height(76.dp)
                 .onSizeChanged { brain.wDp = it.width / d }
+                .onGloballyPositioned {
+                    val pr = it.positionInRoot()
+                    brain.stripX = pr.x
+                    brain.stripY = pr.y
+                    brain.stripOk = true
+                }
                 // tap the cat: meow and hop. Hold and drag him: he dangles, and falls when you let go.
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -667,7 +775,7 @@ private fun DrawScope.drawScene(b: CatBrain, d: Float, playing: Boolean, accent:
     if (b.hop > 0f) bob -= 14f * sin((1f - b.hop / 0.5f) * PI.toFloat())
     bob += 4f * b.squash
     val gy = ground - b.yUp * d
-    drawOrangeCat(cx, gy, u, bodyRot, bob, headDx, headDy, headRot, eyes, blink, tailSw, pawUp, pawBoth, pawSide, mouth, dizzy, t)
+    if (!b.flying) drawOrangeCat(cx, gy, u, bodyRot, bob, headDx, headDy, headRot, eyes, blink, tailSw, pawUp, pawBoth, pawSide, mouth, dizzy, t, XmasPrefs.active())
     // sleepy z's
     if (b.state == C_NAP) {
         for (i in 0 until 3) {
@@ -686,6 +794,8 @@ private fun DrawScope.drawScene(b: CatBrain, d: Float, playing: Boolean, accent:
     }
 }
 
+private fun fur(i: Int): Float = (((i * 7919 + 131) % 997) / 997f)
+
 private fun DrawScope.drawOrangeCat(
     cx: Float,
     groundY: Float,
@@ -703,62 +813,122 @@ private fun DrawScope.drawOrangeCat(
     pawSide: Int,
     mouth: Float,
     dizzy: Boolean,
-    t: Float
+    t: Float,
+    hat: Boolean = false
 ) {
-    val orange = Color(0xFFF5A21B)
-    val orangeD = Color(0xFFD98410)
-    val orangeL = Color(0xFFFFC862)
-    val belly = Color(0xFFF3D9A8)
-    val paw = Color(0xFFFFE3B8)
-    val dark = Color(0xFF3A2208)
-    val stripe = Color(0x66A85A08)
+    val orange = Color(0xFFF2992A)
+    val orangeD = Color(0xFFC96F10)
+    val orangeDD = Color(0xFF8E4A08)
+    val orangeL = Color(0xFFFFC46A)
+    val belly = Color(0xFFF6E0B8)
+    val paw = Color(0xFFFFE9C8)
+    val dark = Color(0xFF2E1A06)
+    val stripe = Color(0x77964E06)
     withTransform({
         translate(cx - 50f * k, groundY - 78f * k + bob * k)
         scale(k, k, Offset.Zero)
         rotate(bodyRot, Offset(50f, 76f))
     }) {
-        // tail with a darker tip and tabby rings
+        // soft contact shadow under the whole cat
+        drawOval(
+            Brush.radialGradient(0f to Color.Black.copy(alpha = 0.38f), 1f to Color.Transparent, center = Offset(50f, 77f), radius = 36f),
+            Offset(14f, 70f), Size(72f, 14f)
+        )
+        // tail: shaded tube with tabby rings and a dark tip
+        val tx1 = 96f + tailSw * 6f
+        val tcy = 74f + tailSw * 4f
         val tail = Path()
         tail.moveTo(76f, 72f)
-        tail.quadraticBezierTo(104f, 74f + tailSw * 4f, 96f + tailSw * 6f, 46f)
-        drawPath(tail, orangeD, style = Stroke(width = 8f, cap = StrokeCap.Round))
-        drawPath(tail, orange, style = Stroke(width = 5f, cap = StrokeCap.Round))
-        drawCircle(Color(0xFF8B5A2B), 3.6f, Offset(96f + tailSw * 6f, 47f))
-        // body: round shading (light on top, darker at the edges)
+        tail.quadraticBezierTo(104f, tcy, tx1, 46f)
+        drawPath(tail, orangeDD, style = Stroke(width = 9f, cap = StrokeCap.Round))
+        drawPath(tail, orangeD, style = Stroke(width = 7.2f, cap = StrokeCap.Round))
+        drawPath(tail, orange, style = Stroke(width = 4.6f, cap = StrokeCap.Round))
+        drawPath(tail, orangeL.copy(alpha = 0.55f), style = Stroke(width = 1.6f, cap = StrokeCap.Round))
+        for (i in 1..4) {
+            val u = i / 5f
+            val qx = (1 - u) * (1 - u) * 76f + 2 * (1 - u) * u * 104f + u * u * tx1
+            val qy = (1 - u) * (1 - u) * 72f + 2 * (1 - u) * u * tcy + u * u * 46f
+            drawCircle(stripe, 2.6f, Offset(qx, qy))
+        }
+        drawCircle(Color(0xFF6B3E12), 3.9f, Offset(tx1, 46.5f))
+        // back haunches (they give the body its weight)
+        for (side in intArrayOf(-1, 1)) {
+            val hx = if (side < 0) 10f else 64f
+            drawOval(
+                Brush.radialGradient(
+                    0f to orangeL, 0.55f to orange, 1f to orangeD,
+                    center = Offset(hx + 13f - 4f * side, 54f), radius = 22f
+                ),
+                Offset(hx, 44f), Size(26f, 34f)
+            )
+            drawOval(paw, Offset(hx + 1f, 72f), Size(24f, 8f))
+            drawLine(stripe, Offset(hx + 5f, 56f), Offset(hx + 12f, 58f), strokeWidth = 2.4f, cap = StrokeCap.Round)
+            drawLine(stripe, Offset(hx + 5f, 63f), Offset(hx + 12f, 64f), strokeWidth = 2.4f, cap = StrokeCap.Round)
+        }
+        // body: round volume, light from the top left
         drawOval(
             Brush.radialGradient(
-                0f to orangeL,
-                0.55f to orange,
-                1f to Color(0xFFC77510),
-                center = Offset(46f, 40f),
-                radius = 46f
+                0f to orangeL, 0.50f to orange, 0.85f to orangeD, 1f to orangeDD,
+                center = Offset(42f, 38f), radius = 50f
             ),
-            Offset(17f, 28f),
-            Size(66f, 50f)
+            Offset(17f, 28f), Size(66f, 50f)
         )
+        // shade towards the floor
+        drawOval(
+            Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.28f), startY = 46f, endY = 78f),
+            Offset(17f, 28f), Size(66f, 50f)
+        )
+        // fur edge: lots of short strands around the outline
+        for (i in 0 until 44) {
+            val a = (2.0 * PI * i / 44.0).toFloat()
+            val ex = 50f + 33f * cos(a)
+            val ey = 53f + 25f * sin(a)
+            if (ey < 42f) continue
+            val len = 2.2f + 3.4f * fur(i)
+            val ja = a + (fur(i + 50) - 0.5f) * 0.5f
+            drawLine(
+                if (i % 2 == 0) orangeL.copy(alpha = 0.7f) else orangeD.copy(alpha = 0.7f),
+                Offset(ex - 1.2f * cos(a), ey - 1.2f * sin(a)),
+                Offset(ex + len * cos(ja), ey + len * sin(ja)),
+                strokeWidth = 0.9f, cap = StrokeCap.Round
+            )
+        }
+        // rim light on the upper left, a thin bright edge
+        drawArc(orangeL.copy(alpha = 0.75f), 195f, 75f, false, Offset(17.5f, 28.5f), Size(65f, 49f), style = Stroke(width = 1.4f, cap = StrokeCap.Round))
         // tabby stripes on both flanks
-        for (i in 0 until 3) {
-            drawLine(stripe, Offset(19f, 40f + i * 9f), Offset(30f, 43f + i * 9f), strokeWidth = 3f, cap = StrokeCap.Round)
-            drawLine(stripe, Offset(81f, 40f + i * 9f), Offset(70f, 43f + i * 9f), strokeWidth = 3f, cap = StrokeCap.Round)
+        for (i in 0 until 4) {
+            drawLine(stripe, Offset(19f, 38f + i * 8f), Offset(31f, 41f + i * 8f), strokeWidth = 3.2f, cap = StrokeCap.Round)
+            drawLine(stripe, Offset(81f, 38f + i * 8f), Offset(69f, 41f + i * 8f), strokeWidth = 3.2f, cap = StrokeCap.Round)
         }
         // soft chest and belly fur
         drawOval(
-            Brush.radialGradient(0f to belly, 1f to Color(0x00F3D9A8), center = Offset(50f, 58f), radius = 20f),
-            Offset(31f, 42f),
-            Size(38f, 36f)
+            Brush.radialGradient(0f to belly, 0.7f to belly.copy(alpha = 0.55f), 1f to Color(0x00F3D9A8), center = Offset(50f, 58f), radius = 21f),
+            Offset(30f, 42f), Size(40f, 38f)
         )
-        drawOval(paw, Offset(28f, 72f), Size(15f, 7f))
-        drawOval(paw, Offset(57f, 72f), Size(15f, 7f))
-        // front paws (one can lift up to lick or swat, or both reach up when he falls)
+        for (i in 0 until 12) {
+            val fx = 38f + fur(i + 9) * 24f
+            val fy = 52f + fur(i + 31) * 20f
+            drawLine(belly.copy(alpha = 0.9f), Offset(fx, fy), Offset(fx - 0.8f, fy + 3.2f), strokeWidth = 0.8f, cap = StrokeCap.Round)
+        }
+        // front legs and paws
         for (side in intArrayOf(-1, 1)) {
             if ((side == pawSide || pawBoth) && pawUp > 0.01f) {
                 val px = 50f + (9f + pawUp * 3f) * side
                 val py = 74f - 40f * pawUp
-                drawLine(orange, Offset(50f + 14f * side, 56f), Offset(px, py), strokeWidth = 8f, cap = StrokeCap.Round)
-                drawCircle(paw, 4.8f, Offset(px, py))
-                drawCircle(Color(0xFFE59A8A), 1.5f, Offset(px, py + 1f))
+                drawLine(orangeD, Offset(50f + 14f * side, 56f), Offset(px, py), strokeWidth = 9f, cap = StrokeCap.Round)
+                drawLine(orange, Offset(50f + 14f * side, 56f), Offset(px, py), strokeWidth = 7f, cap = StrokeCap.Round)
+                drawCircle(paw, 5f, Offset(px, py))
+                for (j in -1..1) drawCircle(Color(0xFFE59A8A), 1.1f, Offset(px + j * 2.1f, py - 1.2f))
+                drawCircle(Color(0xFFE59A8A), 1.6f, Offset(px, py + 1.4f))
             } else {
-                drawOval(paw, Offset(50f + 9f * side - 7f, 69f), Size(14f, 8f))
+                val lx = 50f + 11f * side
+                drawRoundRect(
+                    Brush.horizontalGradient(0f to orange, 1f to orangeD, startX = lx - 6f, endX = lx + 6f),
+                    Offset(lx - 6f, 52f), Size(12f, 24f), androidx.compose.ui.geometry.CornerRadius(6f)
+                )
+                drawOval(paw, Offset(lx - 7.5f, 69f), Size(15f, 9f))
+                drawLine(orangeD.copy(alpha = 0.6f), Offset(lx - 1.4f, 73f), Offset(lx - 1.4f, 77f), strokeWidth = 0.7f)
+                drawLine(orangeD.copy(alpha = 0.6f), Offset(lx + 1.8f, 73f), Offset(lx + 1.8f, 77f), strokeWidth = 0.7f)
             }
         }
         // head
@@ -766,98 +936,140 @@ private fun DrawScope.drawOrangeCat(
             translate(headDx, headDy)
             rotate(headRot, Offset(50f, 40f))
         }) {
+            // shadow the head casts on the chest
+            drawOval(Color.Black.copy(alpha = 0.18f), Offset(31f, 40f), Size(38f, 12f))
+            val ear1 = Path()
+            ear1.moveTo(29f, 24f)
+            ear1.lineTo(32f, 2f)
+            ear1.lineTo(47f, 13f)
+            ear1.close()
+            val ear2 = Path()
+            ear2.moveTo(53f, 13f)
+            ear2.lineTo(68f, 2f)
+            ear2.lineTo(71f, 24f)
+            ear2.close()
+            drawPath(ear1, orangeD)
+            drawPath(ear2, orangeD)
+            val in1 = Path()
+            in1.moveTo(33f, 20f)
+            in1.lineTo(34.5f, 7f)
+            in1.lineTo(43f, 14f)
+            in1.close()
+            val in2 = Path()
+            in2.moveTo(57f, 14f)
+            in2.lineTo(65.5f, 7f)
+            in2.lineTo(67f, 20f)
+            in2.close()
+            drawPath(in1, Color(0xFFD9857A))
+            drawPath(in2, Color(0xFFD9857A))
+            for (i in 0 until 5) {
+                drawLine(Color(0xFFFFE3D0).copy(alpha = 0.8f), Offset(36f + i * 1.2f, 18f), Offset(36.5f + i * 1.4f, 12f), strokeWidth = 0.7f, cap = StrokeCap.Round)
+                drawLine(Color(0xFFFFE3D0).copy(alpha = 0.8f), Offset(60f + i * 1.2f, 18f), Offset(61f + i * 1.0f, 12f), strokeWidth = 0.7f, cap = StrokeCap.Round)
+            }
+            // face volume: lit from the top left, darker at the jaw
             drawOval(
                 Brush.radialGradient(
-                    0f to orangeL,
-                    0.6f to orange,
-                    1f to Color(0xFFD68010),
-                    center = Offset(46f, 24f),
-                    radius = 30f
+                    0f to orangeL, 0.55f to orange, 1f to orangeD,
+                    center = Offset(44f, 22f), radius = 32f
                 ),
-                Offset(27f, 10f),
-                Size(46f, 38f)
+                Offset(26f, 10f), Size(48f, 39f)
             )
-            // fluffy cheeks
+            // cheek fluff
             val ch1 = Path()
-            ch1.moveTo(27f, 32f)
-            ch1.lineTo(21f, 37f)
-            ch1.lineTo(29f, 41f)
+            ch1.moveTo(27f, 31f)
+            ch1.lineTo(19f, 37f)
+            ch1.lineTo(23f, 39f)
+            ch1.lineTo(20f, 43f)
+            ch1.lineTo(30f, 42f)
             ch1.close()
             val ch2 = Path()
-            ch2.moveTo(73f, 32f)
-            ch2.lineTo(79f, 37f)
-            ch2.lineTo(71f, 41f)
+            ch2.moveTo(73f, 31f)
+            ch2.lineTo(81f, 37f)
+            ch2.lineTo(77f, 39f)
+            ch2.lineTo(80f, 43f)
+            ch2.lineTo(70f, 42f)
             ch2.close()
             drawPath(ch1, orange)
             drawPath(ch2, orange)
-            val ear1 = Path()
-            ear1.moveTo(30f, 22f)
-            ear1.lineTo(33f, 3f)
-            ear1.lineTo(46f, 13f)
-            ear1.close()
-            val ear2 = Path()
-            ear2.moveTo(54f, 13f)
-            ear2.lineTo(67f, 3f)
-            ear2.lineTo(70f, 22f)
-            ear2.close()
-            drawPath(ear1, orange)
-            drawPath(ear2, orange)
-            val in1 = Path()
-            in1.moveTo(33f, 19f)
-            in1.lineTo(34.5f, 8f)
-            in1.lineTo(42f, 14f)
-            in1.close()
-            val in2 = Path()
-            in2.moveTo(58f, 14f)
-            in2.lineTo(65.5f, 8f)
-            in2.lineTo(67f, 19f)
-            in2.close()
-            drawPath(in1, Color(0xFFE59A8A))
-            drawPath(in2, Color(0xFFE59A8A))
+            for (i in 0 until 14) {
+                val a = (PI * (0.15 + 0.7 * fur(i + 3))).toFloat()
+                val sx = 50f + 24f * cos(a + PI.toFloat())
+                val sy = 28f + 15f * sin(a)
+                drawLine(
+                    if (i % 2 == 0) orangeL.copy(alpha = 0.7f) else orangeD.copy(alpha = 0.7f),
+                    Offset(sx, sy), Offset(sx - 3f * (if (sx < 50f) 1f else -1f) * fur(i + 7) - 1f, sy + 2.5f), strokeWidth = 0.8f, cap = StrokeCap.Round
+                )
+            }
+            drawArc(orangeL.copy(alpha = 0.8f), 200f, 70f, false, Offset(26.5f, 10.5f), Size(47f, 38f), style = Stroke(width = 1.3f, cap = StrokeCap.Round))
             // forehead stripes
-            drawLine(orangeD, Offset(50f, 12f), Offset(50f, 20f), strokeWidth = 1.8f, cap = StrokeCap.Round)
-            drawLine(orangeD, Offset(44f, 13f), Offset(45f, 19f), strokeWidth = 1.8f, cap = StrokeCap.Round)
-            drawLine(orangeD, Offset(56f, 13f), Offset(55f, 19f), strokeWidth = 1.8f, cap = StrokeCap.Round)
-            // light muzzle
-            drawOval(Color(0xFFFFE6BC).copy(alpha = 0.9f), Offset(39f, 32f), Size(22f, 14f))
-            // eyes: green iris with a slit pupil and a shine; half closed (grumpy), closed, or wide
+            drawLine(orangeD, Offset(50f, 12f), Offset(50f, 20f), strokeWidth = 1.9f, cap = StrokeCap.Round)
+            drawLine(orangeD, Offset(44f, 13f), Offset(45f, 19f), strokeWidth = 1.9f, cap = StrokeCap.Round)
+            drawLine(orangeD, Offset(56f, 13f), Offset(55f, 19f), strokeWidth = 1.9f, cap = StrokeCap.Round)
+            // muzzle
+            drawOval(
+                Brush.radialGradient(0f to Color(0xFFFFF0D8), 1f to Color(0xFFF6D9A8), center = Offset(50f, 38f), radius = 12f),
+                Offset(38f, 31f), Size(24f, 16f)
+            )
+            // eyes with depth: socket shade, glassy iris, two highlights
             for (ex in floatArrayOf(41f, 59f)) {
                 if (eyes == 1) {
                     val arc = Path()
-                    arc.moveTo(ex - 4.5f, 29.5f)
-                    arc.quadraticBezierTo(ex, 33f, ex + 4.5f, 29.5f)
-                    drawPath(arc, dark, style = Stroke(width = 1.6f, cap = StrokeCap.Round))
+                    arc.moveTo(ex - 4.8f, 29.5f)
+                    arc.quadraticBezierTo(ex, 33.4f, ex + 4.8f, 29.5f)
+                    drawPath(arc, dark, style = Stroke(width = 1.7f, cap = StrokeCap.Round))
                 } else {
-                    drawOval(Color(0xFFFFF6DD), Offset(ex - 5.5f, 24.5f), Size(11f, 9.5f))
-                    drawCircle(Color(0xFF8DBB2F), 3.8f, Offset(ex, 29.6f))
-                    drawCircle(Color(0xFF5E8A1A), 3.8f, Offset(ex, 29.6f), style = Stroke(width = 0.8f))
-                    drawOval(dark, Offset(ex - 1.1f, 26.6f), Size(2.2f, 6f))
-                    drawCircle(Color.White, 1.1f, Offset(ex - 1.5f, 27.6f))
+                    drawOval(Color(0x44301800), Offset(ex - 6.6f, 23.6f), Size(13.2f, 11.6f))
+                    drawOval(Color(0xFFFFF8E6), Offset(ex - 5.6f, 24.4f), Size(11.2f, 9.8f))
+                    drawCircle(
+                        Brush.radialGradient(
+                            0f to Color(0xFFE2F07A), 0.55f to Color(0xFF8DBB2F), 1f to Color(0xFF34600F),
+                            center = Offset(ex, 29.4f), radius = 4.2f
+                        ),
+                        4.1f, Offset(ex, 29.4f)
+                    )
+                    drawOval(dark, Offset(ex - 1.1f, 26.4f), Size(2.2f, 6.2f))
+                    drawCircle(Color.White, 1.25f, Offset(ex - 1.6f, 27.4f))
+                    drawCircle(Color.White.copy(alpha = 0.8f), 0.6f, Offset(ex + 1.6f, 31.2f))
                     if (blink) {
-                        drawRect(orange, Offset(ex - 6f, 23.5f), Size(12f, 11f))
+                        drawRect(orange, Offset(ex - 6.5f, 23.2f), Size(13f, 11.5f))
+                        drawLine(dark, Offset(ex - 5f, 29.5f), Offset(ex + 5f, 29.5f), strokeWidth = 1.2f)
                     } else if (eyes == 0) {
-                        drawRect(orange, Offset(ex - 6f, 23.5f), Size(12f, 5.2f))
-                        drawLine(dark, Offset(ex - 5.5f, 28.7f), Offset(ex + 5.5f, 28.7f), strokeWidth = 1.3f)
+                        drawRect(orange, Offset(ex - 6.5f, 23.2f), Size(13f, 5.4f))
+                        drawLine(dark, Offset(ex - 5.8f, 28.7f), Offset(ex + 5.8f, 28.7f), strokeWidth = 1.4f)
                     }
                 }
             }
-            // nose, mouth, whiskers
+            // nose with a shine, mouth, curved whiskers
             val nose = Path()
-            nose.moveTo(47.5f, 35f)
-            nose.lineTo(52.5f, 35f)
-            nose.lineTo(50f, 38f)
+            nose.moveTo(47f, 34.6f)
+            nose.quadraticBezierTo(50f, 33.6f, 53f, 34.6f)
+            nose.lineTo(50f, 38.4f)
             nose.close()
-            drawPath(nose, Color(0xFFD47070))
+            drawPath(nose, Brush.verticalGradient(0f to Color(0xFFE88E8E), 1f to Color(0xFFC25E62), startY = 34f, endY = 38.5f))
+            drawCircle(Color.White.copy(alpha = 0.7f), 0.7f, Offset(49f, 35.2f))
             if (mouth > 0.1f) {
-                drawOval(Color(0xFF5A1F1F), Offset(47.5f, 38.5f), Size(5f, 4.5f * mouth))
+                drawOval(Color(0xFF5A1F1F), Offset(47.5f, 38.8f), Size(5f, 4.8f * mouth))
+                drawOval(Color(0xFFE28C8C), Offset(48.6f, 38.8f + 3.2f * mouth), Size(2.8f, 1.6f * mouth))
             } else {
-                drawLine(dark, Offset(50f, 38f), Offset(50f, 40f), strokeWidth = 1f)
+                val m = Path()
+                m.moveTo(50f, 38.4f)
+                m.lineTo(50f, 40f)
+                m.quadraticBezierTo(47.5f, 42.2f, 45.5f, 40.2f)
+                m.moveTo(50f, 40f)
+                m.quadraticBezierTo(52.5f, 42.2f, 54.5f, 40.2f)
+                drawPath(m, dark, style = Stroke(width = 0.9f, cap = StrokeCap.Round))
             }
-            val wh = Color.White.copy(alpha = 0.7f)
-            drawLine(wh, Offset(40f, 36f), Offset(22f, 34f), strokeWidth = 0.9f)
-            drawLine(wh, Offset(40f, 38f), Offset(22f, 40f), strokeWidth = 0.9f)
-            drawLine(wh, Offset(60f, 36f), Offset(78f, 34f), strokeWidth = 0.9f)
-            drawLine(wh, Offset(60f, 38f), Offset(78f, 40f), strokeWidth = 0.9f)
+            for (i in 0 until 3) {
+                val y0 = 35.5f + i * 2.1f
+                val wl = Path()
+                wl.moveTo(40f, y0)
+                wl.quadraticBezierTo(30f, y0 - 3f + i * 3f, 19f, y0 - 3f + i * 5.5f)
+                val wr = Path()
+                wr.moveTo(60f, y0)
+                wr.quadraticBezierTo(70f, y0 - 3f + i * 3f, 81f, y0 - 3f + i * 5.5f)
+                drawPath(wl, Color.White.copy(alpha = 0.8f), style = Stroke(width = 0.7f, cap = StrokeCap.Round))
+                drawPath(wr, Color.White.copy(alpha = 0.8f), style = Stroke(width = 0.7f, cap = StrokeCap.Round))
+            }
             // dizzy stars circling his head
             if (dizzy) {
                 for (i in 0 until 3) {
@@ -865,6 +1077,74 @@ private fun DrawScope.drawOrangeCat(
                     drawCircle(Color(0xFFFFE066), 1.9f, Offset(50f + 20f * cos(a), 5f + 4f * sin(a)))
                 }
             }
+            // Santa hat (shown in the Christmas season), it tilts with the head and the pom-pom swings
+            if (hat) {
+                val sw = if (tailSw.isNaN()) 0f else tailSw
+                val tipX = 77f + sw * 2.5f
+                val tipY = 6f + sw * 1.2f
+                val cone = Path()
+                cone.moveTo(29f, 15f)
+                cone.quadraticBezierTo(30f, -9f, 56f, -13f)
+                cone.quadraticBezierTo(72f, -14f, tipX, tipY)
+                cone.lineTo(71f, 15f)
+                cone.close()
+                drawPath(
+                    cone,
+                    Brush.horizontalGradient(0f to Color(0xFFF0423C), 0.55f to Color(0xFFD02424), 1f to Color(0xFF8E1010), startX = 28f, endX = 78f)
+                )
+                // fold shadow and highlight
+                drawLine(Color(0x55FFFFFF), Offset(36f, 10f), Offset(45f, -8f), strokeWidth = 1.6f, cap = StrokeCap.Round)
+                drawLine(Color(0x44000000), Offset(62f, 12f), Offset(68f, 0f), strokeWidth = 2f, cap = StrokeCap.Round)
+                // fluffy white band
+                drawRoundRect(
+                    Brush.verticalGradient(0f to Color.White, 1f to Color(0xFFD9DEE8), startY = 9f, endY = 20f),
+                    Offset(26f, 9.5f), Size(48f, 10.5f), androidx.compose.ui.geometry.CornerRadius(5.2f)
+                )
+                for (i in 0 until 9) {
+                    drawCircle(Color.White, 3.0f, Offset(29f + i * 5.3f, 9.6f + fur(i + 2) * 1.4f))
+                    drawCircle(Color(0xFFE4E8F0), 2.6f, Offset(29f + i * 5.3f, 19.8f - fur(i + 5) * 1.2f))
+                }
+                // pom-pom
+                drawCircle(
+                    Brush.radialGradient(0f to Color.White, 0.8f to Color(0xFFF1F3F8), 1f to Color(0xFFCBD2DE), center = Offset(tipX - 1f, tipY - 1f), radius = 6f),
+                    5.6f, Offset(tipX, tipY + 1f)
+                )
+                for (i in 0 until 8) {
+                    val a = (2.0 * PI * i / 8.0).toFloat()
+                    drawLine(Color.White, Offset(tipX + 4.8f * cos(a), tipY + 1f + 4.8f * sin(a)), Offset(tipX + 7f * cos(a), tipY + 1f + 7f * sin(a)), strokeWidth = 1f, cap = StrokeCap.Round)
+                }
+            }
         }
+    }
+}
+
+/** Shake the phone: the cat flies around the whole screen, bounces off the edges and lands back on his floor. */
+@Composable
+fun CatShakeOverlay(s: AppState) {
+    if (Opts.lite) return
+    val brain = CatFlight.brain ?: return
+    if (!brain.flying) return
+    val cfg = LocalConfiguration.current
+    val d = LocalDensity.current.density
+    var tick by remember { mutableStateOf(0L) }
+    LaunchedEffect(brain) {
+        var last = withFrameNanos { it }
+        while (brain.flying) {
+            val now = withFrameNanos { it }
+            val dt = ((now - last) / 1_000_000_000f).coerceAtMost(0.04f)
+            last = now
+            brain.anim += dt
+            brain.stepFlight(dt, cfg.screenWidthDp * d, brain.stripY + 75f * d)
+            tick = now
+        }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val ignore = tick
+        val air = brain.fy < brain.stripY + 70f * d
+        drawOrangeCat(
+            brain.fx, brain.fy, d * 0.62f, brain.frot, 0f, 0f, if (air) -2f else 0f, -brain.frot * 0.4f,
+            if (air) 2 else 1, false, sin(brain.anim * 14f), if (air) 1f else 0f, air, 1, 1f, !air && false, brain.anim,
+            XmasPrefs.active()
+        )
     }
 }

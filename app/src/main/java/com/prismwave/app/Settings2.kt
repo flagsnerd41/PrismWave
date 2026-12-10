@@ -631,6 +631,13 @@ private fun PfLyricsPage(s: AppState) {
             LyricsPrefs.textGlow = it
             LyricsPrefs.save()
         }
+        PfChoice(
+            Icons.Rounded.Subject, "Lyrics background", listOf("Glow", "Light blur", "Album cover"), Dec9Prefs.lyricsBg, a,
+            "Glow: the moving color glow. Light blur: a soft blurred cover that is easy on the phone. Album cover: the cover itself, darkened"
+        ) {
+            Dec9Prefs.lyricsBg = it
+            Dec9Prefs.save()
+        }
     }
 }
 
@@ -1167,6 +1174,13 @@ private fun PfAppearancePage(s: AppState) {
             s.saveSettings()
         }
         PfChoice(
+            Icons.Rounded.PlayArrow, "Player menu style", listOf("Liquid glass", "Blur", "Material You"), Dec9Prefs.menuStyle, a,
+            "The menu that opens from the three dots in the player. Liquid glass looks best but can lag. Blur is lighter. Material You is solid colors from the song and the lightest"
+        ) {
+            Dec9Prefs.menuStyle = it
+            Dec9Prefs.save()
+        }
+        PfChoice(
             Icons.Rounded.PlayArrow, "Open animation", listOf("Expand from mini-player", "Cover flight"), OpenAnim.style, a,
             "How the full player opens. Expand: it grows out of the mini player, like it shrinks back when you close it"
         ) {
@@ -1219,6 +1233,10 @@ private fun PfAppearancePage(s: AppState) {
         ) {
             NavPrefs.set(navCtx, it)
         }
+        PfSlider(
+            Icons.Rounded.Palette, "Menu bar darkness", (Dec9Prefs.navDim * 100).toInt().toString() + "%",
+            Dec9Prefs.navDim, 0f..0.8f, a, { Dec9Prefs.navDim = it }, { Dec9Prefs.save() }
+        )
     }
     PfLabel("Font", a)
     PfGroup {
@@ -1335,6 +1353,10 @@ private fun PfAppearancePage(s: AppState) {
         PfSwitch(Icons.Rounded.Speed, "Lite mode", "Turns off glow, blur and heavy effects for low-end phones", Opts.lite, a) {
             Opts.lite = it
             Opts.save()
+        }
+        PfSwitch(Icons.Rounded.Speed, "Material 3 Expressive in Lite mode", "Lite mode uses Material 3 Expressive for the mini player, menu bar, player menu and lyrics. Turn off for the old look", Dec9Prefs.liteM3, a) {
+            Dec9Prefs.liteM3 = it
+            Dec9Prefs.save()
         }
         PfSwitch(Icons.Rounded.Speed, "Battery saver", "No blur at all", s.batterySaver, a) {
             s.batterySaver = it

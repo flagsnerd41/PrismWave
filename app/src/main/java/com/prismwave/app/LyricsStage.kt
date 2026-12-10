@@ -282,7 +282,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
         }
 
         // 1. the same background and moving glow as car mode
-        CarBackground(song, art, s.reduceMotion || Opts.lite)
+        if (Dec9Prefs.lyricsBg != 0 || Dec9Prefs.m3()) LyricsBgHost(s, song, art) else CarBackground(song, art, s.reduceMotion || Opts.lite)
         // 2. the cover: it flies up, then shrinks into the corner
         Box(
             Modifier

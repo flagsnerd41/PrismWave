@@ -313,17 +313,37 @@ fun PlaylistScreen2(s: AppState, id: String) {
             dragOffset += d
         }
     }
+    val coverHpx = with(androidx.compose.ui.platform.LocalDensity.current) { coverH.toPx() }
+    // how far the page is scrolled: 0 = top, 1 = the cover is gone
+    val scrollP: () -> Float = {
+        if (listState.firstVisibleItemIndex > 0) 1f
+        else (listState.firstVisibleItemScrollOffset / (coverHpx * 0.6f)).coerceIn(0f, 1f)
+    }
+    val scrollPx: () -> Float = {
+        if (listState.firstVisibleItemIndex > 0) coverHpx else listState.firstVisibleItemScrollOffset.toFloat()
+    }
+    val showBar by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > coverHpx * 0.7f } }
+    val barA by androidx.compose.animation.core.animateFloatAsState(if (showBar) 1f else 0f, tween(200), label = "plbar")
     Box(Modifier.fillMaxSize().background(bg)) {
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 220.dp)) {
             // full screen cover, the lower part blurs smoothly into the page behind the title and buttons
             item {
                 Box(Modifier.fillMaxWidth().height(coverH)) {
                     if (first != null) {
+                      // the cover moves up slower than the page, and blurs and takes the page color as you scroll (like Apple Music)
+                      Box(Modifier.fillMaxSize().graphicsLayer { translationY = scrollPx() * 0.4f }) {
                         Cover(first, Modifier.fillMaxSize(), 0.dp, 120.sp, quality = 1000)
                         // progressive blur: the lower the cover, the blurrier, melting softly into the page
                         BlurBand(first, 10.dp, 0.50f, 0.76f)
                         BlurBand(first, 26.dp, 0.66f, 0.90f)
                         BlurBand(first, 46.dp, 0.82f, 1f)
+                        if (!Opts.lite && !s.batterySaver) {
+                            Box(Modifier.fillMaxSize().graphicsLayer { alpha = scrollP() }) {
+                                Cover(first, Modifier.fillMaxSize().blur(38.dp), 0.dp, 120.sp, quality = 500)
+                            }
+                        }
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = scrollP() * 0.85f }.background(bg))
+                      }
                     } else {
                         Box(Modifier.fillMaxSize().background(CardBg2))
                     }
@@ -333,9 +353,10 @@ fun PlaylistScreen2(s: AppState, id: String) {
                             Brush.verticalGradient(
                                 0f to Color.Black.copy(alpha = 0.45f),
                                 0.22f to Color.Transparent,
-                                0.55f to Color.Transparent,
-                                0.88f to bg.copy(alpha = 0.30f),
-                                1f to bg.copy(alpha = 0.85f)
+                                0.50f to Color.Transparent,
+                                0.72f to bg.copy(alpha = 0.22f),
+                                0.88f to bg.copy(alpha = 0.66f),
+                                1f to bg
                             )
                         )
                     )
@@ -560,6 +581,18 @@ fun PlaylistScreen2(s: AppState, id: String) {
                   }
                 }
                 if (rowMenu) SongMenu(song, s, pl.id) { rowMenu = false }
+            }
+            if (pl.songs.isNotEmpty()) item { ArtistExtras(s, pl.songs) }
+        }
+        // small title bar that fades in once the cover has scrolled away
+        if (barA > 0.01f) {
+            Row(
+                Modifier.fillMaxWidth().graphicsLayer { alpha = barA }.background(bg).padding(top = statusPad).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PlainCircle(Icons.Rounded.ArrowBack) { s.openPlaylist = null }
+                Text(pl.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+                PlainCircle(Icons.Rounded.MoreVert) { menu = true }
             }
         }
     }

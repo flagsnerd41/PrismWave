@@ -87,6 +87,10 @@ object NavPrefs {
 
 @Composable
 fun DockNav(s: AppState) {
+    if (Dec9Prefs.m3()) {
+        LiteNavBar(s)
+        return
+    }
     when (NavPrefs.style) {
         1 -> NavBar2(s)
         2 -> AppleNavBar(s)
@@ -186,7 +190,7 @@ fun AppleNavBar(s: AppState) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        LiquidGlass(s.glassAlpha(), Modifier.weight(1f).height(68.dp), 34.dp) {
+        LiquidGlass(s.glassAlpha(), Modifier.weight(1f).height(68.dp), 34.dp, dim = Dec9Prefs.navDim) {
             BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp)) {
                 val gap = 4.dp
                 val tabW = (maxWidth - gap * (tabs.size - 1)) / tabs.size
@@ -218,12 +222,12 @@ fun AppleNavBar(s: AppState) {
                             alpha = pillA
                         }
                         .clip(RoundedCornerShape(29.dp))
-                        .background(Color.White.copy(alpha = 0.16f))
+                        .background(Color.White.copy(alpha = 0.20f))
                 )
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     tabs.forEach { t ->
                         val sel = s.screen == t.screen
-                        val fg by animateColorAsState(if (sel) s.accent else Color.White.copy(alpha = 0.8f), tween(260), label = "apfg")
+                        val fg by animateColorAsState(if (sel) s.accent else Color.White.copy(alpha = 0.96f), tween(260), label = "apfg")
                         Column(
                             Modifier
                                 .weight(1f)
@@ -234,13 +238,13 @@ fun AppleNavBar(s: AppState) {
                             verticalArrangement = Arrangement.Center
                         ) {
                             AppleIcon(tabs.indexOf(t), sel, fg)
-                            Text(t.label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            Text(t.label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
         }
-        LiquidGlass(s.glassAlpha(), Modifier.size(68.dp), 34.dp) {
+        LiquidGlass(s.glassAlpha(), Modifier.size(68.dp), 34.dp, dim = Dec9Prefs.navDim) {
             val sbg by animateColorAsState(if (searchSel) s.accent.copy(alpha = 0.24f) else Color.Transparent, tween(250), label = "apsbg")
             Box(
                 Modifier.fillMaxSize().background(sbg).softClick { goTo(s, Screen.Search) },

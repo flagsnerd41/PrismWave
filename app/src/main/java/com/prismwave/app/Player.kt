@@ -216,7 +216,7 @@ fun NavBar(s: AppState) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        LiquidGlass(s.glassAlpha(), Modifier.weight(1f).height(72.dp), 36.dp) {
+        LiquidGlass(s.glassAlpha(), Modifier.weight(1f).height(72.dp), 36.dp, dim = Dec9Prefs.navDim) {
             BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp)) {
                 val tabW = (maxWidth - 4.dp) / 2
                 val idx = tabs.indexOfFirst { it.first == s.screen }
@@ -264,7 +264,7 @@ fun NavBar(s: AppState) {
                 }
             }
         }
-        LiquidGlass(s.glassAlpha(), Modifier.size(72.dp), 36.dp) {
+        LiquidGlass(s.glassAlpha(), Modifier.size(72.dp), 36.dp, dim = Dec9Prefs.navDim) {
             val sbg by animateColorAsState(
                 if (searchSel) s.accent.copy(alpha = 0.24f) else Color.Transparent, tween(250), label = "snavbg"
             )
@@ -322,7 +322,7 @@ fun MiniPlayer(s: AppState) {
         visible = shown,
         enter = slideInVertically(tween(520, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(350))
     ) {
-        if (MiniStyle.pill) MiniPillBody(s, song, bounce.value) else MiniShell(
+        if (Dec9Prefs.m3()) LiteMiniBody(s, song, bounce.value) else if (MiniStyle.pill) MiniPillBody(s, song, bounce.value) else MiniShell(
             s.glassAlpha(),
             art,
             Modifier
@@ -1770,11 +1770,14 @@ private fun PlayerMenuSheet(
         val originY = if (down) 0f else 1f
         val roomDp = if (anchor == null || down) maxH else minOf(maxH, with(dens) { ((anchor.top - gap - edge) / density).dp })
         val bd = LocalBackdrop.current
-        val glassOk = Build.VERSION.SDK_INT >= 33 && !Opts.lite && bd != null && bd.enabled && bd.size.width > 0
+        // menu style: 0 = Liquid glass, 1 = Blur, 2 = Material You (Lite mode with the M3 look always uses Material You)
+        val ms = if (Dec9Prefs.m3()) 2 else Dec9Prefs.menuStyle
+        val menuCs = rememberM3(rememberArtColor(song))
+        val glassOk = ms == 0 && Build.VERSION.SDK_INT >= 33 && !Opts.lite && bd != null && bd.enabled && bd.size.width > 0
         val scroll = rememberScrollState()
         val cardShape = RoundedCornerShape(32.dp)
         val cardContent: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.22f))) {
+            Column(Modifier.fillMaxWidth().background(if (ms == 2) Color.Transparent else Color.Black.copy(alpha = 0.22f))) {
                 // swipe up on this handle, or on the menu, to open the half lyrics view
                 Box(
                     Modifier
@@ -1871,6 +1874,24 @@ private fun PlayerMenuSheet(
             if (glassOk && bd != null && Build.VERSION.SDK_INT >= 33) {
                 // real liquid glass: the player behind the card is bent at the edges and blurred inside
                 LiquidGlassImpl(bd, Modifier.fillMaxWidth(), 32.dp) { cardContent() }
+            } else if (ms == 2) {
+                // Material You: a solid tonal card in the colors of the song, nothing heavy to draw
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(menuCs.surfaceContainerHigh)
+                        .border(0.8.dp, menuCs.outlineVariant.copy(alpha = 0.6f), cardShape)
+                ) { cardContent() }
+            } else if (ms == 1) {
+                // Blur: a light frosted card (one small blur, no shader)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .frosted(cardShape, Color(0xFF1C1C20).copy(alpha = 0.55f), 1.2f, base = Color(0xFF1C1C20).copy(alpha = 0.96f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.16f), cardShape)
+                ) { cardContent() }
             } else {
                 // weak phones: a plain dark card, no blur, no shader
                 Box(

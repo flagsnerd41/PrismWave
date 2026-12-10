@@ -118,7 +118,7 @@ private fun snowOwner(ctx: Context): androidx.lifecycle.LifecycleOwner? {
 fun XmasOverlay(s: AppState) {
     val ctx = LocalContext.current
     remember { XmasPrefs.init(ctx); 0 }
-    if (!XmasPrefs.active() || !XmasPrefs.snow) return
+    if (!XmasPrefs.active() || !XmasPrefs.snow || Opts.lite) return
     val d = LocalDensity.current.density
     var tick by remember { mutableStateOf(0L) }
     var originX by remember { mutableStateOf(0f) }

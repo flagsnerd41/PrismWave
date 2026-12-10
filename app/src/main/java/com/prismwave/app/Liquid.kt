@@ -100,13 +100,14 @@ fun LiquidGlass(
     alpha: Float,
     modifier: Modifier = Modifier,
     radius: Dp = 30.dp,
+    dim: Float = 0f,
     content: @Composable BoxScope.() -> Unit
 ) {
     val backdrop = LocalBackdrop.current
     if (LiquidGlassOpt.active(backdrop) && backdrop != null) {
-        if (Build.VERSION.SDK_INT >= 33) LiquidGlassImpl(backdrop, modifier, radius, content)
+        if (Build.VERSION.SDK_INT >= 33) LiquidGlassImpl(backdrop, modifier, radius, dim, content)
     } else {
-        Glass(alpha, modifier, RoundedCornerShape(radius), content)
+        Glass(alpha, modifier, RoundedCornerShape(radius), dim, content)
     }
 }
 
@@ -116,6 +117,7 @@ internal fun LiquidGlassImpl(
     backdrop: Backdrop,
     modifier: Modifier,
     radius: Dp,
+    dim: Float = 0f,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(radius)
@@ -155,6 +157,7 @@ internal fun LiquidGlassImpl(
                     if (cache.rec) drawLayer(layer)
                 }
             }
+            .background(Color.Black.copy(alpha = dim))
             .background(Color.White.copy(alpha = 0.05f))
             .border(
                 0.8.dp,

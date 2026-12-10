@@ -214,7 +214,8 @@ fun LyricsScreen(s: AppState) {
                 .graphicsLayer { alpha = if (shared != null) (fly.value * 2f).coerceIn(0f, 1f) else 1f }
                 .background(Brush.verticalGradient(listOf(topC, botC)))
         ) {
-            if (!Opts.lite && !s.batterySaver) LyricsBackdrop(art, reduce) else Box(Modifier.fillMaxSize().liteGradient(art))
+            if (Dec9Prefs.lyricsBg != 0 || Dec9Prefs.m3()) LyricsBgHost(s, song, art)
+            else if (!Opts.lite && !s.batterySaver) LyricsBackdrop(art, reduce) else Box(Modifier.fillMaxSize().liteGradient(art))
         }
         Column(Modifier.fillMaxSize().padding(top = lyTop).navigationBarsPadding()) {
             Row(

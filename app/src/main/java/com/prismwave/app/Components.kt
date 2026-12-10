@@ -225,6 +225,7 @@ fun Glass(
     alpha: Float,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
+    dim: Float = 0f,
     content: @Composable BoxScope.() -> Unit
 ) {
     val backdrop = LocalBackdrop.current
@@ -262,6 +263,7 @@ fun Glass(
                     drawRect(Night)
                 }
             }
+            .background(Color.Black.copy(alpha = dim))
             .background(Surface2.copy(alpha = if (useBlur) alpha * 0.4f else alpha))
             .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent)))
             .border(
