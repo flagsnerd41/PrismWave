@@ -1294,10 +1294,13 @@ private fun PfAppearancePage(s: AppState) {
     }
     PfLabel("Extras", a)
     PfGroup {
-        PfSwitch(Icons.Rounded.AutoAwesome, "Cat on the mini player", "A smart cat with a tree and a food bowl", LookPrefs.catOn, a) {
-            LookPrefs.catOn = it
-            LookPrefs.save()
-        }
+        PfRow(
+            Icons.Rounded.AutoAwesome, "Cat on the mini player (under development)", "Paused for now, the cat is being rebuilt", a, null,
+            trailing = {
+                Spacer(Modifier.width(12.dp))
+                Switch(checked = false, onCheckedChange = null, enabled = false)
+            }
+        )
         PfSwitch(Icons.Rounded.Palette, "Sky glow on Home", "Sun, sunset or moon that follows the time of day", LookPrefs.skyOn, a) {
             LookPrefs.skyOn = it
             LookPrefs.save()

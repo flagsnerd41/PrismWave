@@ -357,15 +357,7 @@ fun MiniPlayer(s: AppState) {
                         onDragEnd = { if (dx > 120f) s.prev() else if (dx < -120f) s.next() }
                     ) { _, d -> dx += d }
                 }
-                .pointerInput(Unit) {
-                    // swipe up on the mini player: the full screen player opens
-                    var dy = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { dy = 0f },
-                        onDragEnd = { if (dy < -50f) s.showPlayer = true },
-                        onDragCancel = { dy = 0f }
-                    ) { _, d -> dy += d }
-                },
+                .miniVertical(s),
             32.dp
         ) {
             Box(Modifier.fillMaxWidth()) {

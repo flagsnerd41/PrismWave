@@ -519,7 +519,7 @@ fun SearchScreen(s: AppState) {
         busy = false
     }
     val searching = s.searchQuery.trim().length >= 2
-    LazyColumn(contentPadding = PaddingValues(top = statusTop() + PinnedHeaderHeight, bottom = 220.dp)) {
+    LazyColumn(contentPadding = PaddingValues(top = statusTop() + PinnedHeaderHeight, bottom = 110.dp)) {
         item { Spacer(Modifier.height(4.dp)) }
         if (!searching) {
             if (SearchHistory.items.isNotEmpty() && s.searchQuery.isBlank()) {
@@ -2325,9 +2325,12 @@ fun HomeScreen(s: AppState) {
     val bestQuick = heroList ?: ytList
     val community = (chill + workout).distinctBy { it.id }.take(20)
     val jump = history.distinctBy { it.id }.take(4).ifEmpty { (bestQuick ?: emptyList()).take(4) }
+    val homeList = rememberLazyListState()
+    DockScrollWatcher(homeList)
     PullRefreshHome(s) {
         HomeTopGlow(s, Modifier.align(Alignment.TopCenter))
         LazyColumn(
+            state = homeList,
             contentPadding = PaddingValues(
                 top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
                 bottom = 220.dp

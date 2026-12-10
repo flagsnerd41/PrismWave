@@ -57,6 +57,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -101,7 +102,7 @@ fun DockNav(s: AppState) {
 // The typing box grows out of the round Search button (bottom right) up to the space above the mini player.
 @Composable
 fun DockSearchSlot(s: AppState) {
-    val show = s.screen == Screen.Search && NavPrefs.style != 1
+    val show = s.screen == Screen.Search
     androidx.compose.animation.AnimatedVisibility(
         visible = show,
         enter = androidx.compose.animation.scaleIn(
@@ -140,7 +141,17 @@ private fun DockSearchField(s: AppState) {
         }
         kb?.show()
     }
-    LiquidGlass(s.glassAlpha(), Modifier.fillMaxWidth().height(56.dp), 28.dp) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    LiquidGlass(s.glassAlpha(), Modifier.size(56.dp), 28.dp) {
+        Box(
+            Modifier.fillMaxSize().softClick {
+                kb?.hide()
+                goTo(s, Screen.Home)
+            },
+            contentAlignment = Alignment.Center
+        ) { Icon(androidx.compose.material.icons.Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(26.dp)) }
+    }
+    LiquidGlass(s.glassAlpha(), Modifier.weight(1f).height(56.dp), 28.dp) {
         Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Search, contentDescription = null, tint = s.accent, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(12.dp))
@@ -171,6 +182,7 @@ private fun DockSearchField(s: AppState) {
                 )
             }
         }
+    }
     }
 }
 

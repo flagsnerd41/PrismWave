@@ -520,10 +520,10 @@ fun StudioPage(s: AppState, onClose: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Cat on the bottom bar", color = Color.White, fontSize = 15.sp)
+                Text("Cat on the bottom bar (under development)", color = Color.White, fontSize = 15.sp)
                 Text("A cat that cleans itself above the bar", color = TextDim, fontSize = 12.sp)
             }
-            Switch(checked = LookPrefs.catOn, onCheckedChange = { LookPrefs.catOn = it; LookPrefs.save() })
+            Switch(checked = false, onCheckedChange = null, enabled = false)
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

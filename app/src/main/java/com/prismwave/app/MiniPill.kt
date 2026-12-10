@@ -72,14 +72,7 @@ fun MiniPillBody(s: AppState, song: Song, scale: Float) {
                     onDragEnd = { if (dx > 120f) s.prev() else if (dx < -120f) s.next() }
                 ) { _, d -> dx += d }
             }
-            .pointerInput(Unit) {
-                var dy = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { dy = 0f },
-                    onDragEnd = { if (dy < -50f) s.showPlayer = true },
-                    onDragCancel = { dy = 0f }
-                ) { _, d -> dy += d }
-            }
+            .miniVertical(s)
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

@@ -339,13 +339,7 @@ fun Main(s: AppState) {
                 verticalArrangement = Arrangement.spacedBy(NavPrefs.gap())
             ) {
                 NavCatScene(s)
-                DockSearchSlot(s)
-                MiniPlayerHold(s)
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = !(s.screen == Screen.Settings || s.openPlaylist != null),
-                    enter = fadeIn(tween(200)),
-                    exit = fadeOut(tween(200))
-                ) { DockNav(s) }
+                DockSwitcher(s)
             }
             XmasOverlay(s)
             CatShakeOverlay(s)

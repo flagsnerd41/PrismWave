@@ -197,14 +197,7 @@ fun LiteMiniBody(s: AppState, song: Song, bounce: Float) {
                     onDragEnd = { if (dx > 120f) s.prev() else if (dx < -120f) s.next() }
                 ) { _, d -> dx += d }
             }
-            .pointerInput(Unit) {
-                var dy = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { dy = 0f },
-                    onDragEnd = { if (dy < -50f) s.showPlayer = true },
-                    onDragCancel = { dy = 0f }
-                ) { _, d -> dy += d }
-            }
+            .miniVertical(s)
     ) {
         Row(
             Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 14.dp),

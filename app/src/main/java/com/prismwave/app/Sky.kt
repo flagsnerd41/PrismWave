@@ -50,7 +50,11 @@ import kotlin.random.Random
 
 object LookPrefs {
     private var p: SharedPreferences? = null
-    var catOn by mutableStateOf(true)
+    private var catWanted by mutableStateOf(true)
+    // the cat is paused (under development): it never shows, whatever was saved
+    var catOn: Boolean
+        get() = false
+        set(v) { catWanted = v }
     var skyOn by mutableStateOf(true)
     // only for trying the sky: null = real clock
     var previewHour by mutableStateOf<Float?>(null)
@@ -64,7 +68,7 @@ object LookPrefs {
     }
 
     fun save() {
-        p?.edit()?.putBoolean("catOn", catOn)?.putBoolean("skyOn", skyOn)?.apply()
+        p?.edit()?.putBoolean("catOn", catWanted)?.putBoolean("skyOn", skyOn)?.apply()
     }
 }
 
