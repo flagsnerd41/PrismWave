@@ -1952,7 +1952,7 @@ private fun MiniShell(
             content = content
         )
     } else {
-        Glass(alpha, modifier, RoundedCornerShape(radius), content)
+        Glass(alpha, modifier, RoundedCornerShape(radius), content = content)
     }
 }
 
