@@ -159,7 +159,7 @@ fun LiteNavBar(s: AppState) {
                     Modifier.width(pillW).height(32.dp).clip(RoundedCornerShape(16.dp)).background(pillC),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(if (sel) t.on else t.off, contentDescription = t.label, tint = fg, modifier = Modifier.size(24.dp))
+                    PrismNavIcon(when (t.screen) { Screen.Home -> 0; Screen.Library -> 1; Screen.Settings -> 2; else -> 3 }, sel, fg, 24.dp)
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(

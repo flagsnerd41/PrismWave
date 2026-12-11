@@ -102,22 +102,36 @@ fun DockNav(s: AppState) {
 // The typing box grows out of the round Search button (bottom right) up to the space above the mini player.
 @Composable
 fun DockSearchSlot(s: AppState) {
-    val show = s.screen == Screen.Search
-    androidx.compose.animation.AnimatedVisibility(
-        visible = show,
-        enter = androidx.compose.animation.scaleIn(
-            spring(dampingRatio = 0.78f, stiffness = 260f), initialScale = 0.12f,
-            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
-        ) + androidx.compose.animation.fadeIn(tween(200)) +
-            androidx.compose.animation.expandVertically(tween(380, easing = FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
-            androidx.compose.animation.slideInVertically(tween(420, easing = FastOutSlowInEasing)) { it * 2 },
-        exit = androidx.compose.animation.scaleOut(
-            tween(260, easing = FastOutSlowInEasing), targetScale = 0.12f,
-            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
-        ) + androidx.compose.animation.fadeOut(tween(180)) +
-            androidx.compose.animation.shrinkVertically(tween(300, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Bottom) +
-            androidx.compose.animation.slideOutVertically(tween(300, easing = FastOutSlowInEasing)) { it * 2 }
-    ) { DockSearchField(s) }
+    val on = s.screen == Screen.Search
+    val t by animateFloatAsState(
+        if (on) 1f else 0f,
+        if (s.reduceMotion) tween(150) else spring(dampingRatio = 0.84f, stiffness = 230f),
+        label = "searchPill"
+    )
+    if (!on && t < 0.01f) return
+    val kb = LocalSoftwareKeyboardController.current
+    BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.CenterEnd) {
+        val tt = t.coerceIn(0f, 1.04f)
+        // starts as the round Search button (bottom right) and grows to the left into a long pill
+        val pillW = 64.dp + (maxWidth - 64.dp) * tt
+        val inner = ((t - 0.45f) / 0.45f).coerceIn(0f, 1f)
+        LiquidGlass(
+            s.glassAlpha(),
+            Modifier.width(pillW.coerceAtLeast(64.dp)).height(64.dp).graphicsLayer { alpha = (t * 6f).coerceIn(0f, 1f) },
+            32.dp
+        ) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = inner }) {
+                if (inner > 0.01f) DockSearchContent(s, kb)
+            }
+            if (inner < 0.99f) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - inner }, contentAlignment = Alignment.CenterEnd) {
+                    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                        PrismNavIcon(3, true, s.accent, 28.dp)
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun goTo(s: AppState, screen: Screen) {
@@ -128,61 +142,52 @@ private fun goTo(s: AppState, screen: Screen) {
     s.openPlaylist = null
 }
 
-// the typing box for Search when the bar has no box of its own
+// the content of the long Search pill: back arrow, typing box, clear
 @Composable
-private fun DockSearchField(s: AppState) {
+private fun DockSearchContent(s: AppState, kb: androidx.compose.ui.platform.SoftwareKeyboardController?) {
     val focus = remember { FocusRequester() }
-    val kb = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
-        delay(260)
+        delay(280)
         try {
             focus.requestFocus()
         } catch (e: Exception) {
         }
         kb?.show()
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-    LiquidGlass(s.glassAlpha(), Modifier.size(56.dp), 28.dp) {
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { kb?.hide() } }
+    Row(Modifier.fillMaxSize().padding(start = 6.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.fillMaxSize().softClick {
+            Modifier.size(52.dp).clip(RoundedCornerShape(26.dp)).softClick {
                 kb?.hide()
                 goTo(s, Screen.Home)
             },
             contentAlignment = Alignment.Center
-        ) { Icon(androidx.compose.material.icons.Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(26.dp)) }
-    }
-    LiquidGlass(s.glassAlpha(), Modifier.weight(1f).height(56.dp), 28.dp) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Search, contentDescription = null, tint = s.accent, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(12.dp))
-            BasicTextField(
-                value = s.searchQuery,
-                onValueChange = { s.searchQuery = it },
-                singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
-                cursorBrush = SolidColor(s.accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { kb?.hide() }),
-                modifier = Modifier.weight(1f).focusRequester(focus),
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (s.searchQuery.isEmpty()) {
-                            Text("Search songs, artists...", color = TextDim, fontSize = 17.sp, maxLines = 1)
-                        }
-                        inner()
-                    }
+        ) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(24.dp)) }
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = s.accent, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(10.dp))
+        BasicTextField(
+            value = s.searchQuery,
+            onValueChange = { s.searchQuery = it },
+            singleLine = true,
+            textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
+            cursorBrush = SolidColor(s.accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { kb?.hide() }),
+            modifier = Modifier.weight(1f).focusRequester(focus),
+            decorationBox = { innerField ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (s.searchQuery.isEmpty()) Text("Search songs, artists...", color = TextDim, fontSize = 17.sp, maxLines = 1)
+                    innerField()
                 }
-            )
-            if (s.searchQuery.isNotEmpty()) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = "Clear",
-                    tint = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { s.searchQuery = "" }.padding(4.dp)
-                )
             }
+        )
+        if (s.searchQuery.isNotEmpty()) {
+            Icon(
+                Icons.Rounded.Close, contentDescription = "Clear", tint = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { s.searchQuery = "" }.padding(4.dp)
+            )
         }
-    }
     }
 }
 
@@ -249,7 +254,7 @@ fun AppleNavBar(s: AppState) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            AppleIcon(tabs.indexOf(t), sel, fg)
+                            PrismNavIcon(tabs.indexOf(t), sel, fg)
                             Text(t.label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -262,7 +267,7 @@ fun AppleNavBar(s: AppState) {
                 Modifier.fillMaxSize().background(sbg).softClick { goTo(s, Screen.Search) },
                 contentAlignment = Alignment.Center
             ) {
-                AppleIcon(3, searchSel, if (searchSel) s.accent else Color.White, 28.dp)
+                PrismNavIcon(3, searchSel, if (searchSel) s.accent else Color.White, 28.dp)
             }
         }
     }

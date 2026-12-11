@@ -186,15 +186,10 @@ fun NavBar2(s: AppState) {
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        if (sel) t.filled else t.outlined,
-                        contentDescription = null,
-                        tint = fg,
-                        modifier = Modifier.padding(horizontal = if (isSearch && sel) 8.dp else 0.dp).size(26.dp).graphicsLayer {
-                            scaleX = lift
-                            scaleY = lift
-                        }
-                    )
+                    Box(Modifier.padding(horizontal = if (isSearch && sel) 8.dp else 0.dp).graphicsLayer {
+                        scaleX = lift
+                        scaleY = lift
+                    }) { PrismNavIcon(if (isSearch) 3 else if (t.screen == Screen.Home) 0 else 1, sel, fg, 26.dp) }
                     if (isSearch && sel) {
                         // the typing box
                         BasicTextField(

@@ -204,14 +204,14 @@ fun DockSwitcher(s: AppState) {
     val onSearch = s.screen == Screen.Search
     val miniOn = s.current != null && !MiniDismiss.hidden
     val folded = DockCollapse.collapsed && s.screen == Screen.Home && miniOn && s.openPlaylist == null
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NavPrefs.gap())) {
-        DockSearchSlot(s)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         MorphDock(
             s,
             folded = folded,
             showMini = miniOn && !onSearch,
             showNav = !(s.screen == Screen.Settings || s.openPlaylist != null || onSearch)
         )
+        DockSearchSlot(s)
     }
 }
 
@@ -256,7 +256,7 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
                 Modifier
                     .onSizeChanged { if (cc < 0.02f && nv > 0.99f) hNav = it.height }
                     .graphicsLayer {
-                        alpha = (1f - cc * 2.2f).coerceIn(0f, 1f) * nv
+                        alpha = (1f - cc * 3f).coerceIn(0f, 1f) * nv
                         val k = 1f - 0.04f * cc
                         scaleX = k
                         scaleY = k
@@ -266,35 +266,31 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
             // 2: round Home button
             Box(
                 Modifier.graphicsLayer {
-                    val a = ((cc - 0.2f) / 0.6f).coerceIn(0f, 1f)
+                    val a = ((cc - 0.04f) / 0.3f).coerceIn(0f, 1f)
                     alpha = a
-                    scaleX = 0.5f + 0.5f * a
-                    scaleY = 0.5f + 0.5f * a
                 }
             ) {
                 if (cc > 0.02f) {
-                    DockSurface(s, Modifier.fillMaxSize(), 32.dp) {
+                    DockSurface(s, Modifier.fillMaxSize(), 40.dp) {
                         Box(
                             Modifier.fillMaxSize().softClick {
                                 DockCollapse.collapsed = false
                                 DockCollapse.toTop?.invoke()
                             },
                             contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Rounded.Home, contentDescription = "Home", tint = fg, modifier = Modifier.size(30.dp)) }
+                        ) { PrismNavIcon(0, true, if (Dec9Prefs.m3()) fg else s.accent, 30.dp) }
                     }
                 }
             }
             // 3: round Search button
             Box(
                 Modifier.graphicsLayer {
-                    val a = ((cc - 0.2f) / 0.6f).coerceIn(0f, 1f)
+                    val a = ((cc - 0.04f) / 0.3f).coerceIn(0f, 1f)
                     alpha = a
-                    scaleX = 0.5f + 0.5f * a
-                    scaleY = 0.5f + 0.5f * a
                 }
             ) {
                 if (cc > 0.02f) {
-                    DockSurface(s, Modifier.fillMaxSize(), 32.dp) {
+                    DockSurface(s, Modifier.fillMaxSize(), 40.dp) {
                         Box(
                             Modifier.fillMaxSize().softClick {
                                 MoodNav.cat = null
@@ -304,7 +300,7 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
                                 s.openPlaylist = null
                             },
                             contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Rounded.Search, contentDescription = "Search", tint = fg, modifier = Modifier.size(30.dp)) }
+                        ) { PrismNavIcon(3, false, fg, 30.dp) }
                     }
                 }
             }
@@ -324,13 +320,16 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
         val h = slotH + gapE + navH
         val mini = ms[0].measure(Constraints.fixed(slotW, slotH))
         val nav = ms[1].measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = Constraints.Infinity))
-        val left = ms[2].measure(Constraints.fixed(circle, circle))
-        val right = ms[3].measure(Constraints.fixed(circle, circle))
+        // the two round buttons are the nav bar splitting in two: they start as its halves and shrink into circles
+        val lw = (((w - g8) / 2f) + (circle - (w - g8) / 2f) * cc).roundToInt().coerceAtLeast(circle)
+        val lh = (hn + (circle - hn) * cc).roundToInt().coerceAtLeast(circle)
+        val left = ms[2].measure(Constraints.fixed(lw, lh))
+        val right = ms[3].measure(Constraints.fixed(lw, lh))
         layout(w, h) {
             mini.placeRelative(((circle + g8) * cc).roundToInt(), 0)
             nav.placeRelative(0, slotH + gapE)
-            left.placeRelative(0, h - circle)
-            right.placeRelative(w - circle, h - circle)
+            left.placeRelative(0, h - lh)
+            right.placeRelative(w - lw, h - lh)
         }
     }
 }

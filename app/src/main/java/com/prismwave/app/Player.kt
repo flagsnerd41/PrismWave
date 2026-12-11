@@ -257,7 +257,7 @@ fun NavBar(s: AppState) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(28.dp))
+                            PrismNavIcon(if (screen == Screen.Home) 0 else 1, sel, fg, 28.dp)
                             Text(label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
@@ -281,12 +281,7 @@ fun NavBar(s: AppState) {
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = if (searchSel) s.accent else Color.White,
-                    modifier = Modifier.size(30.dp)
-                )
+                PrismNavIcon(3, searchSel, if (searchSel) s.accent else Color.White, 30.dp)
             }
         }
     }
