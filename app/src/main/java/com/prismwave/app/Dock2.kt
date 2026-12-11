@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -241,7 +242,8 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
                 if (mv > 0.01f && cc < 0.98f) {
                     Box(
                         Modifier
-                            .onSizeChanged { if (cc < 0.02f && mv > 0.99f) hMini = it.height }
+                            .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
+                            .onSizeChanged { if (cc < 0.02f && mv > 0.99f && it.height > hMini) hMini = it.height else if (hMini == 0) hMini = it.height }
                             .graphicsLayer { alpha = (1f - cc * 2.2f).coerceIn(0f, 1f) }
                     ) { Box(Modifier.miniDismissFx()) { MiniPlayerHold(s) } }
                 }
