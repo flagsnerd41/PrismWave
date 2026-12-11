@@ -427,7 +427,7 @@ fun LyricsScreen(s: AppState) {
                                         transformOrigin = TransformOrigin(if (center) 0.5f else 0f, 0.5f)
                                     }
                                     .then(
-                                        if (br > 0.dp) Modifier.blur(br, BlurredEdgeTreatment.Unbounded) else Modifier
+                                        if (br > 0.dp && LyricsPrefs.textBlur) Modifier.blur(br, BlurredEdgeTreatment.Unbounded) else Modifier
                                     ),
                                 contentAlignment = if (center) Alignment.Center else Alignment.CenterStart
                             ) {

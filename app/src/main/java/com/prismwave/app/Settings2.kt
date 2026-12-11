@@ -631,6 +631,10 @@ private fun PfLyricsPage(s: AppState) {
             LyricsPrefs.textGlow = it
             LyricsPrefs.save()
         }
+        PfSwitch(Icons.Rounded.Subject, "Text blur", "Blur on the lines that are not sung. Turn off to keep every line sharp", LyricsPrefs.textBlur, a) {
+            LyricsPrefs.textBlur = it
+            LyricsPrefs.save()
+        }
         PfChoice(
             Icons.Rounded.Subject, "Lyrics background", listOf("Glow", "Light blur", "Album cover"), Dec9Prefs.lyricsBg, a,
             "Glow: the moving color glow. Light blur: a soft blurred cover that is easy on the phone. Album cover: the cover itself, darkened"

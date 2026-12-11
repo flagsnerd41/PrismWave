@@ -549,7 +549,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                                             scaleY = sc
                                             transformOrigin = TransformOrigin(if (center) 0.5f else 0f, 0.5f)
                                         }
-                                        .then(if (br > 0.dp) Modifier.blur(br, BlurredEdgeTreatment.Unbounded) else Modifier),
+                                        .then(if (br > 0.dp && LyricsPrefs.textBlur) Modifier.blur(br, BlurredEdgeTreatment.Unbounded) else Modifier),
                                     contentAlignment = if (center) Alignment.Center else Alignment.CenterStart
                                 ) {
                                     if (ln.text.isEmpty()) {

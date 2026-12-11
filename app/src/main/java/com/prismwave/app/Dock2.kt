@@ -58,7 +58,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -200,103 +204,133 @@ fun DockSwitcher(s: AppState) {
     val onSearch = s.screen == Screen.Search
     val miniOn = s.current != null && !MiniDismiss.hidden
     val folded = DockCollapse.collapsed && s.screen == Screen.Home && miniOn && s.openPlaylist == null
-    val origin = TransformOrigin(0.5f, 1f)
-    AnimatedContent(
-        targetState = folded,
-        modifier = Modifier.fillMaxWidth(),
-        contentAlignment = Alignment.BottomCenter,
-        transitionSpec = {
-            if (s.reduceMotion) {
-                fadeIn(tween(120)) togetherWith fadeOut(tween(100))
-            } else {
-                (fadeIn(tween(240, delayMillis = 50)) +
-                    scaleIn(spring(dampingRatio = 0.8f, stiffness = 380f), initialScale = 0.9f, transformOrigin = origin)) togetherWith
-                    (fadeOut(tween(130)) + scaleOut(tween(200), targetScale = 0.9f, transformOrigin = origin)) using
-                    SizeTransform(clip = false) { _, _ -> spring<IntSize>(dampingRatio = 0.85f, stiffness = 380f) }
-            }
-        },
-        label = "dockFold"
-    ) { isFolded ->
-        if (isFolded) {
-            FoldedDock(s)
-        } else {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NavPrefs.gap())) {
-                DockSearchSlot(s)
-                AnimatedVisibility(
-                    visible = miniOn && !onSearch,
-                    enter = expandVertically(tween(300, easing = FastOutSlowInEasing)) + fadeIn(tween(240)),
-                    exit = shrinkVertically(tween(260, easing = FastOutSlowInEasing)) + fadeOut(tween(160))
-                ) { Box(Modifier.miniDismissFx()) { MiniPlayerHold(s) } }
-                AnimatedVisibility(
-                    visible = !(s.screen == Screen.Settings || s.openPlaylist != null || onSearch),
-                    enter = fadeIn(tween(200)),
-                    exit = fadeOut(tween(200))
-                ) { DockNav(s) }
-            }
-        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NavPrefs.gap())) {
+        DockSearchSlot(s)
+        MorphDock(
+            s,
+            folded = folded,
+            showMini = miniOn && !onSearch,
+            showNav = !(s.screen == Screen.Settings || s.openPlaylist != null || onSearch)
+        )
     }
 }
 
-/** Folded dock: a round Home button, the mini player as one long pill, and a round Search button. */
+/**
+ * One layout drives the fold: the mini player slot shrinks from full width to the middle pill while it
+ * moves between the round buttons, the nav fades into the round Home and Search buttons that grow in.
+ */
 @Composable
-private fun FoldedDock(s: AppState) {
-    val song = s.current ?: return
-    val popL = rememberPop(0)
-    val popM = rememberPop(40)
-    val popR = rememberPop(80)
-    val m3 = Dec9Prefs.m3()
-    val fg = if (m3) rememberM3(s).onSurface else Color.White
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        DockSurface(
-            s,
-            Modifier.size(64.dp).graphicsLayer {
-                scaleX = 0.4f + 0.6f * popL
-                scaleY = 0.4f + 0.6f * popL
-                alpha = popL.coerceIn(0f, 1f)
-            },
-            32.dp
-        ) {
-            Box(
-                Modifier.fillMaxSize().softClick {
-                    DockCollapse.collapsed = false
-                    DockCollapse.toTop?.invoke()
-                },
-                contentAlignment = Alignment.Center
-            ) { Icon(Icons.Rounded.Home, contentDescription = "Home", tint = fg, modifier = Modifier.size(30.dp)) }
-        }
-        Box(
-            Modifier
-                .weight(1f)
-                .miniDismissFx()
-                .graphicsLayer {
-                    scaleX = 0.55f + 0.45f * popM
-                    scaleY = 0.85f + 0.15f * popM
-                    alpha = popM.coerceIn(0f, 1f)
+private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: Boolean) {
+    val c by animateFloatAsState(
+        if (folded) 1f else 0f,
+        if (s.reduceMotion) tween(150) else spring(dampingRatio = 0.82f, stiffness = 260f),
+        label = "fold"
+    )
+    val cc = c.coerceIn(0f, 1f)
+    val mv by animateFloatAsState(if (showMini) 1f else 0f, tween(260, easing = FastOutSlowInEasing), label = "miniVis")
+    val nv by animateFloatAsState(if (showNav) 1f else 0f, tween(260, easing = FastOutSlowInEasing), label = "navVis")
+    var hMini by remember { mutableStateOf(0) }
+    var hNav by remember { mutableStateOf(0) }
+    val song = s.current
+    val fg = if (Dec9Prefs.m3()) rememberM3(s).onSurface else Color.White
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            // 0: mini player slot
+            Box(Modifier.graphicsLayer { alpha = mv }, contentAlignment = Alignment.Center) {
+                if (mv > 0.01f && cc < 0.98f) {
+                    Box(
+                        Modifier
+                            .onSizeChanged { if (cc < 0.02f && mv > 0.99f) hMini = it.height }
+                            .graphicsLayer { alpha = (1f - cc * 2.2f).coerceIn(0f, 1f) }
+                    ) { Box(Modifier.miniDismissFx()) { MiniPlayerHold(s) } }
                 }
-        ) { SlimMini(s, song, fg) }
-        DockSurface(
-            s,
-            Modifier.size(64.dp).graphicsLayer {
-                scaleX = 0.4f + 0.6f * popR
-                scaleY = 0.4f + 0.6f * popR
-                alpha = popR.coerceIn(0f, 1f)
-            },
-            32.dp
-        ) {
+                if (mv > 0.01f && cc > 0.02f && song != null) {
+                    Box(Modifier.graphicsLayer { alpha = ((cc - 0.25f) / 0.5f).coerceIn(0f, 1f) }) {
+                        Box(Modifier.miniDismissFx()) { SlimMini(s, song, fg) }
+                    }
+                }
+            }
+            // 1: nav
             Box(
-                Modifier.fillMaxSize().softClick {
-                    MoodNav.cat = null
-                    MoodNav.playlist = null
-                    s.screen = Screen.Search
-                    s.libraryOpen = null
-                    s.openPlaylist = null
-                },
-                contentAlignment = Alignment.Center
-            ) { Icon(Icons.Rounded.Search, contentDescription = "Search", tint = fg, modifier = Modifier.size(30.dp)) }
+                Modifier
+                    .onSizeChanged { if (cc < 0.02f && nv > 0.99f) hNav = it.height }
+                    .graphicsLayer {
+                        alpha = (1f - cc * 2.2f).coerceIn(0f, 1f) * nv
+                        val k = 1f - 0.04f * cc
+                        scaleX = k
+                        scaleY = k
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    }
+            ) { if (nv > 0.01f && cc < 0.98f) DockNav(s) }
+            // 2: round Home button
+            Box(
+                Modifier.graphicsLayer {
+                    val a = ((cc - 0.2f) / 0.6f).coerceIn(0f, 1f)
+                    alpha = a
+                    scaleX = 0.5f + 0.5f * a
+                    scaleY = 0.5f + 0.5f * a
+                }
+            ) {
+                if (cc > 0.02f) {
+                    DockSurface(s, Modifier.fillMaxSize(), 32.dp) {
+                        Box(
+                            Modifier.fillMaxSize().softClick {
+                                DockCollapse.collapsed = false
+                                DockCollapse.toTop?.invoke()
+                            },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Rounded.Home, contentDescription = "Home", tint = fg, modifier = Modifier.size(30.dp)) }
+                    }
+                }
+            }
+            // 3: round Search button
+            Box(
+                Modifier.graphicsLayer {
+                    val a = ((cc - 0.2f) / 0.6f).coerceIn(0f, 1f)
+                    alpha = a
+                    scaleX = 0.5f + 0.5f * a
+                    scaleY = 0.5f + 0.5f * a
+                }
+            ) {
+                if (cc > 0.02f) {
+                    DockSurface(s, Modifier.fillMaxSize(), 32.dp) {
+                        Box(
+                            Modifier.fillMaxSize().softClick {
+                                MoodNav.cat = null
+                                MoodNav.playlist = null
+                                s.screen = Screen.Search
+                                s.libraryOpen = null
+                                s.openPlaylist = null
+                            },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Rounded.Search, contentDescription = "Search", tint = fg, modifier = Modifier.size(30.dp)) }
+                    }
+                }
+            }
+        }
+    ) { ms, cons ->
+        val w = cons.maxWidth
+        val circle = 64.dp.roundToPx()
+        val g8 = 8.dp.roundToPx()
+        val gap = NavPrefs.gap().roundToPx()
+        val hm = if (hMini > 0) hMini else 80.dp.roundToPx()
+        val hn = if (hNav > 0) hNav else 68.dp.roundToPx()
+        val slotH = ((hm + (circle - hm) * cc) * mv).roundToInt().coerceAtLeast(0)
+        val foldW = (w - 2 * (circle + g8)).coerceAtLeast(0)
+        val slotW = (w + (foldW - w) * cc).roundToInt().coerceAtLeast(0)
+        val navH = (hn * nv * (1f - cc)).roundToInt()
+        val gapE = (gap * mv * nv * (1f - cc)).roundToInt()
+        val h = slotH + gapE + navH
+        val mini = ms[0].measure(Constraints.fixed(slotW, slotH))
+        val nav = ms[1].measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = Constraints.Infinity))
+        val left = ms[2].measure(Constraints.fixed(circle, circle))
+        val right = ms[3].measure(Constraints.fixed(circle, circle))
+        layout(w, h) {
+            mini.placeRelative(((circle + g8) * cc).roundToInt(), 0)
+            nav.placeRelative(0, slotH + gapE)
+            left.placeRelative(0, h - circle)
+            right.placeRelative(w - circle, h - circle)
         }
     }
 }
