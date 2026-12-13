@@ -116,7 +116,21 @@ object PlayerStage {
             stage = if (v) maxOf(stage, 1) else 0
         }
 
+    // true while the lyrics controls slide away on their way back to the half view
+    var hideCtl by mutableStateOf(false)
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
     fun back() {
+        if (stage == 2 && !hideCtl) {
+            // first the controls hide, then the half player / half lyrics view comes back
+            hideCtl = true
+            handler.postDelayed({
+                if (hideCtl && stage == 2) stage = 1
+                hideCtl = false
+            }, 240L)
+            return
+        }
+        if (stage == 2) return
         stage = (stage - 1).coerceAtLeast(0)
     }
 }
@@ -254,7 +268,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
         val wPx = constraints.maxWidth.toFloat()
         val hPx = constraints.maxHeight.toFloat()
         val halfH = hPx * 0.56f
-        val smallSize = 46f * dp
+        val smallSize = 58f * dp
         val smallLeft = 16f * dp
         val smallTop = maxOf(WindowInsets.displayCutout.getTop(density), WindowInsets.statusBars.getTop(density)).toFloat() + 26f * dp
         val rowH = 56f * dp
@@ -291,7 +305,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                     val v = st()
                     val m = (v - 1f).coerceIn(0f, 1f)
                     val r0 = if (startCircle && startRect != null) startRect.width / this.density / 2f else 20f
-                    val rad = if (m > 0f) 10f * m else r0 * (1f - v.coerceIn(0f, 1f))
+                    val rad = if (m > 0f) 12f * m else r0 * (1f - v.coerceIn(0f, 1f))
                     shape = RoundedCornerShape(rad.dp)
                     clip = true
                     alpha = (v * 6f).coerceIn(0f, 1f)
@@ -314,7 +328,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                 .then(
                     if (fullVisible) {
                         Modifier.clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
-                            PlayerStage.stage = 1
+                            PlayerStage.back()
                         }
                     } else {
                         Modifier
@@ -361,7 +375,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
             Modifier
                 .floatingBox {
                     val m = ease(st() - 1f)
-                    val x = (24f + (74f - 24f) * m) * dp
+                    val x = (24f + (86f - 24f) * m) * dp
                     val y = (halfH - 84f * dp) + ((smallTop + smallSize / 2f - rowH / 2f) - (halfH - 84f * dp)) * m
                     floatArrayOf(x, y, wPx - x - 16f * dp, rowH)
                 }
@@ -370,7 +384,7 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
                     var acc = 0f
                     detectVerticalDragGestures(
                         onDragStart = { acc = 0f },
-                        onDragEnd = { if (acc > 70f && PlayerStage.stage == 2) PlayerStage.stage = 1 },
+                        onDragEnd = { if (acc > 70f && PlayerStage.stage == 2) PlayerStage.back() },
                         onVerticalDrag = { _, dy -> acc += dy }
                     )
                 },
@@ -400,14 +414,18 @@ fun LyricsStage(s: AppState, song: Song, st: () -> Float) {
             RoundBtn(if (s.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 0.9f, { s.toggle() }, 40.dp)
             if (fullVisible) {
                 Spacer(Modifier.width(8.dp))
-                RoundBtn(Icons.Rounded.KeyboardArrowDown, 0.9f, { PlayerStage.stage = 1 }, 40.dp)
+                RoundBtn(Icons.Rounded.KeyboardArrowDown, 0.9f, { PlayerStage.back() }, 40.dp)
             }
         }
 
         // 5. the full lyrics
         val ctl = rememberLyricsControlFade(fullVisible)
         var ctlH by remember { mutableStateOf(0) }
-        val ctlA by animateFloatAsState(if (ctl.shown) 1f else 0f, tween(450), label = "lyCtlA")
+        LaunchedEffect(PlayerStage.hideCtl, PlayerStage.stage) {
+            if (PlayerStage.hideCtl) ctl.shown = false
+            else if (PlayerStage.stage == 2) ctl.touch()
+        }
+        val ctlA by animateFloatAsState(if (ctl.shown) 1f else 0f, tween(if (PlayerStage.hideCtl) 220 else 450), label = "lyCtlA")
         if (fullVisible) {
             Column(
                 Modifier

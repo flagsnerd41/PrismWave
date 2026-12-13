@@ -140,7 +140,7 @@ internal fun LiquidGlassImpl(
                         cache.h = h
                         cache.b = bl
                         shader.setFloatUniform("size", w, h)
-                        shader.setFloatUniform("radius", radius.toPx())
+                        shader.setFloatUniform("radius", minOf(radius.toPx(), w / 2f, h / 2f))
                         shader.setFloatUniform("depth", minOf(22.dp.toPx(), h * 0.4f))
                         val blur = RenderEffect.createBlurEffect(bl, bl, Shader.TileMode.CLAMP)
                         val fx = RenderEffect.createRuntimeShaderEffect(shader, "content")

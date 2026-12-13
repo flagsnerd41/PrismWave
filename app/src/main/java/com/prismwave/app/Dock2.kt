@@ -273,7 +273,7 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
                 }
             ) {
                 if (cc > 0.02f) {
-                    DockSurface(s, Modifier.fillMaxSize(), 40.dp) {
+                    DockSurface(s, Modifier.fillMaxSize(), 32.dp) {
                         Box(
                             Modifier.fillMaxSize().softClick {
                                 DockCollapse.collapsed = false
@@ -292,7 +292,7 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
                 }
             ) {
                 if (cc > 0.02f) {
-                    DockSurface(s, Modifier.fillMaxSize(), 40.dp) {
+                    DockSurface(s, Modifier.fillMaxSize(), 32.dp) {
                         Box(
                             Modifier.fillMaxSize().softClick {
                                 MoodNav.cat = null

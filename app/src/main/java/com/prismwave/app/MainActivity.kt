@@ -324,6 +324,7 @@ fun Main(s: AppState) {
                 Box(Modifier.align(Alignment.TopCenter)) { PinnedHeader(s) }
             }
             MoodsHost(s)
+            WrappedPopup(s)
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -343,6 +344,7 @@ fun Main(s: AppState) {
             }
             XmasOverlay(s)
             CatShakeOverlay(s)
+            WrappedHost(s)
             BackHandler(enabled = s.screen != Screen.Home || s.libraryOpen != null || s.openPlaylist != null) {
                 when {
                     MoodNav.playlist != null -> MoodNav.playlist = null

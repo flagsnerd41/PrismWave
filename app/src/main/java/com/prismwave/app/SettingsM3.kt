@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -186,6 +187,7 @@ fun HeaderMenuButton(s: AppState) {
                     s.libraryOpen = "History"
                     s.screen = Screen.Library
                 },
+                GlassItem(Icons.Rounded.AutoAwesome, "PrismWave Wrapped") { WrappedUi.open = true },
                 GlassItem(Icons.Rounded.BarChart, "Listening Stats") {
                     SettingsNav.start = "stats"
                     s.screen = Screen.Settings
