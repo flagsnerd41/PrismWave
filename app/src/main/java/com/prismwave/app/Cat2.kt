@@ -508,6 +508,7 @@ fun NavCatScene(s: AppState) {
                 var last = withFrameNanos { it }
                 while (true) {
                     val now = withFrameNanos { it }
+                    if (Perf.on && now - last < Perf.frameGap) continue
                     val dt = ((now - last) / 1_000_000_000f).coerceAtMost(0.1f)
                     last = now
                     brain.update(dt, playingNow, nightNow)
@@ -537,7 +538,7 @@ fun NavCatScene(s: AppState) {
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             }
             if (!still && sm != null && sensor != null) {
-                sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_GAME)
+                sm.registerListener(l, sensor, Perf.sensorDelay)
             }
             onDispose { sm?.unregisterListener(l) }
         }
@@ -1131,6 +1132,7 @@ fun CatShakeOverlay(s: AppState) {
         var last = withFrameNanos { it }
         while (brain.flying) {
             val now = withFrameNanos { it }
+            if (Perf.on && now - last < Perf.frameGap) continue
             val dt = ((now - last) / 1_000_000_000f).coerceAtMost(0.04f)
             last = now
             brain.anim += dt

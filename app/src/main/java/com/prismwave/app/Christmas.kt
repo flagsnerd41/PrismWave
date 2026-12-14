@@ -245,6 +245,7 @@ fun XmasOverlayOld(s: AppState) {
         var t = 0f
         while (true) {
             val now = withFrameNanos { it }
+            if (Perf.on && now - last < Perf.frameGap) continue
             val dt = ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
             last = now
             t += dt
@@ -255,7 +256,7 @@ fun XmasOverlayOld(s: AppState) {
             val ground = XmasWorld.colTop - originY + (if (LookPrefs.catOn) 75f * d else 0f)
             val left = XmasWorld.left - originX
             val sw = max(1f, XmasWorld.width)
-            val want = (40 + 260 * XmasPrefs.intensity).toInt()
+            val want = ((40 + 260 * XmasPrefs.intensity) * (if (Perf.on) 0.6f else 1f)).toInt()
             while (flakes.size < want) {
                 val layer = Random.nextFloat()
                 val r = (if (layer < 0.5f) 1.2f + Random.nextFloat() * 0.6f else if (layer < 0.85f) 1.9f + Random.nextFloat() * 0.8f else 2.9f + Random.nextFloat() * 1.3f) * d

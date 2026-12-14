@@ -166,7 +166,7 @@ fun Header(s: AppState) {
             Modifier
                 .onGloballyPositioned { HeaderPos.logo = it.boundsInRoot() }
                 .graphicsLayer { alpha = hdrA }
-        ) { GlassPrism3D(58.dp) }
+        ) { HeaderLogo(58.dp) }
         Spacer(Modifier.width(14.dp))
         Text(
             "PrismWave",

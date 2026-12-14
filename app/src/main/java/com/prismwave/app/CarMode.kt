@@ -145,7 +145,7 @@ fun CarBackground(song: Song, art: Color, still: Boolean) {
             Cover(
                 sg,
                 if (Opts.lite) Modifier.fillMaxSize() else Modifier.fillMaxSize().blur(70.dp),
-                0.dp, 120.sp, quality = if (Opts.lite) 200 else 400
+                0.dp, 120.sp, quality = if (Opts.lite || Perf.on) 240 else 400
             )
         }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))

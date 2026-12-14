@@ -90,7 +90,7 @@ fun BehaviorEffects(s: AppState) {
 
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             }
-            sm.registerListener(l, acc, SensorManager.SENSOR_DELAY_GAME)
+            sm.registerListener(l, acc, Perf.sensorDelay)
             onDispose { sm.unregisterListener(l) }
         }
     }

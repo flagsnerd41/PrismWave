@@ -333,7 +333,7 @@ fun SlidePage(s: AppState, title: String, scroll: Boolean = true, content: @Comp
             .pointerInput(Unit) { detectTapGestures { } }
     ) {
         if (cur != null) {
-            Cover(cur, if (Opts.lite) Modifier.fillMaxSize() else Modifier.fillMaxSize().blur(60.dp), 0.dp, 120.sp, quality = if (Opts.lite) 200 else 400)
+            Cover(cur, if (Opts.lite) Modifier.fillMaxSize() else Modifier.fillMaxSize().blur(60.dp), 0.dp, 120.sp, quality = if (Opts.lite || Perf.on) 240 else 400)
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)))
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {

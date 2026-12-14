@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val appCtx = LocalContext.current.applicationContext
-            remember { Dec9Prefs.init(appCtx); NavPrefs.init(appCtx); SeekPrefs.init(appCtx); IconStyle.init(appCtx); ControlGlow.init(appCtx); AccountPrefs.init(appCtx); Opts.init(appCtx); LiquidGlassOpt.init(appCtx); MiniStyle.init(appCtx); OpenAnim.init(appCtx); GlassIcons.init(appCtx); VideoSync.init(appCtx); StudioPrefs.init(appCtx); AppColors.init(appCtx) }
+            remember { Dec9Prefs.init(appCtx); NavPrefs.init(appCtx); SeekPrefs.init(appCtx); IconStyle.init(appCtx); ControlGlow.init(appCtx); AccountPrefs.init(appCtx); Opts.init(appCtx); HeaderPrefs.init(appCtx); Perf.init(appCtx); LiquidGlassOpt.init(appCtx); MiniStyle.init(appCtx); OpenAnim.init(appCtx); GlassIcons.init(appCtx); VideoSync.init(appCtx); StudioPrefs.init(appCtx); AppColors.init(appCtx) }
             val s = remember { AppState(appCtx) }
             appState = s
             PrismTheme(s.accent) {

@@ -76,7 +76,7 @@ fun CoverStackScreen(s: AppState) {
     val art = if (focused != null) rememberArtColor(focused) else Night
 
     Box(Modifier.fillMaxSize().background(Night)) {
-        SwirlBackground(art, s.reduceMotion || Opts.lite)
+        SwirlBackground(art, s.reduceMotion || Opts.lite || Perf.on)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),

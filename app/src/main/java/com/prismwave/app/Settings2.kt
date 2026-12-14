@@ -589,7 +589,14 @@ private fun PfTile(
             Icon(icon, contentDescription = null, tint = Night, modifier = Modifier.size(28.dp))
         }
         Column {
-            Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // one long word (Appearance) shrinks to fit instead of breaking in the middle
+            val oneWord = !title.contains(' ')
+            var titleSp by remember(title) { mutableStateOf(21f) }
+            Text(
+                title, color = Color.White, fontSize = titleSp.sp, fontWeight = FontWeight.Bold,
+                maxLines = if (oneWord) 1 else 2, softWrap = !oneWord, overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (oneWord && it.hasVisualOverflow && titleSp > 13f) titleSp -= 1f }
+            )
             Text(sub, color = TextDim, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -1351,8 +1358,18 @@ private fun PfAppearancePage(s: AppState) {
             XmasPrefs.save()
         }
     }
+    PfLabel("Header", a)
+    PfGroup {
+        PfChoice(
+            Icons.Rounded.Palette, "Header logo", listOf("Icon", "Prism"), if (HeaderPrefs.prism) 1 else 0, a,
+            sub = "The picture next to PrismWave on Home"
+        ) { HeaderPrefs.set(it == 1) }
+    }
     PfLabel("Performance", a)
     PfGroup {
+        PfSwitch(Icons.Rounded.Speed, "Low-end optimization", "Smoother on weak phones: 30 fps decor, fewer snowflakes, lighter backgrounds. Nothing is removed", Perf.on, a) {
+            Perf.set(it)
+        }
         PfSwitch(Icons.Rounded.Speed, "Reduce motion", "Fewer and shorter animations", s.reduceMotion, a) {
             s.reduceMotion = it
             s.saveSettings()
