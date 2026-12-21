@@ -289,6 +289,7 @@ fun NavBar(s: AppState) {
 
 @Composable
 fun MiniPlayer(s: AppState) {
+    NoirMini(s); return
     val song = s.current ?: return
     val art = rememberArtColor(song)
     var shown by remember { mutableStateOf(false) }
@@ -593,6 +594,7 @@ object PlayerMorph {
 
 @Composable
 fun FullPlayer(s: AppState) {
+    if (!Noir.classic) { NoirPlayer(s); return }
     val song = s.current ?: return
     var sleepDialog by remember { mutableStateOf(false) }
     var addDialog by remember { mutableStateOf(false) }
