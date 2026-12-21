@@ -1,5 +1,6 @@
 package com.prismwave.app
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.BoxWithConstraints
