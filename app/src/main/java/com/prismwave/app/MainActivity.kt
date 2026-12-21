@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val appCtx = LocalContext.current.applicationContext
-            remember { Dec9Prefs.init(appCtx); NavPrefs.init(appCtx); SeekPrefs.init(appCtx); IconStyle.init(appCtx); ControlGlow.init(appCtx); AccountPrefs.init(appCtx); Opts.init(appCtx); HeaderPrefs.init(appCtx); Perf.init(appCtx); LiquidGlassOpt.init(appCtx); MiniStyle.init(appCtx); OpenAnim.init(appCtx); GlassIcons.init(appCtx); VideoSync.init(appCtx); StudioPrefs.init(appCtx); AppColors.init(appCtx) }
+            remember { Dec9Prefs.init(appCtx); NavPrefs.init(appCtx); SeekPrefs.init(appCtx); IconStyle.init(appCtx); ControlGlow.init(appCtx); AccountPrefs.init(appCtx); Opts.init(appCtx); HeaderPrefs.init(appCtx); Perf.init(appCtx); LiquidGlassOpt.init(appCtx); MiniStyle.init(appCtx); OpenAnim.init(appCtx); GlassIcons.init(appCtx); VideoSync.init(appCtx); StudioPrefs.init(appCtx); AppColors.init(appCtx); Refraction.migrate(appCtx) }
             val s = remember { AppState(appCtx) }
             appState = s
             PrismTheme(s.accent) {
@@ -237,7 +237,7 @@ fun Main(s: AppState) {
     val seed = if (cur != null && Opts.livingBg) artC else AppColors.palette
     val generated = if (Opts.materialYou) remember(seed, Opts.paletteStyle) { ThemeState.make(seed, Opts.paletteStyle) } else null
     SideEffect { ThemeState.scheme = generated }
-    val strength = if (generated != null) 0f else (if (cur != null && Opts.livingBg) 1f else 0.5f) * (if (Opts.theme == 2) 0.35f else if (Opts.theme == 4) 0.22f else if (Opts.theme == 5) 1.5f else 1f)
+    val strength = if (generated != null) 0f else (if (cur != null && Opts.livingBg) 1f else 0.5f) * (if (Opts.theme == 2) 0.35f else if (Opts.theme == 4) 0.22f else if (Opts.theme == 5) 1.5f else if (Opts.theme == 6) 0.7f else 1f)
     val tintTop by animateColorAsState(lerp(Night, artC, 0.42f * strength), tween(900), label = "tintTop")
     val tintBot by animateColorAsState(lerp(Night, artC, 0.16f * strength), tween(900), label = "tintBot")
     LaunchedEffect(artC, AppColors.ver, AppColors.palette, generated) {
@@ -279,7 +279,7 @@ fun Main(s: AppState) {
                             drawContent()
                         }
                     }
-                    .drawBehind { drawRect(Brush.verticalGradient(listOf(tintTop, tintBot))) }
+                    .drawBehind { drawRect(Brush.verticalGradient(listOf(tintTop, tintBot))); if (Opts.theme == 6 && !Opts.lite) refractionAtmosphere() }
             ) {
                 Box(Modifier.fillMaxSize().nestedScroll(HeaderScroll.connection)) {
                     AnimatedContent(

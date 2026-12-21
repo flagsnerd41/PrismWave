@@ -83,7 +83,7 @@ fun Modifier.glowRing(color: Color, radius: Dp): Modifier {
         infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart),
         label = "ringA"
     )
-    val light = lerp(color, Color.White, 0.55f)
+    val light = if (Rf.on) Rf.Cyan else lerp(color, Color.White, 0.55f)
     return this.drawWithContent {
         drawContent()
         if (Opts.lite) return@drawWithContent
@@ -104,7 +104,7 @@ fun Modifier.glowRing(color: Color, radius: Dp): Modifier {
                         0.16f to light,
                         0.32f to Color.Transparent,
                         0.62f to Color.Transparent,
-                        0.80f to color,
+                        0.80f to (if (Rf.on) Rf.Magenta else color),
                         1f to Color.Transparent,
                         center = center
                     ),

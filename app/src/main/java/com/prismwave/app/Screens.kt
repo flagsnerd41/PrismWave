@@ -276,7 +276,7 @@ private fun QuickPicksGrid(songs: List<Song>, s: AppState) {
                     .width(itemW)
                     .height(66.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (cur) s.accent.copy(alpha = 0.18f) else Color.Transparent)
+                    .rfTile(cur, s.accent)
                     .clickable { openFrom(s, sg, listOf(sg), cref, 12f) }
                     .padding(horizontal = 6.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -937,11 +937,11 @@ private fun LibraryMain(s: AppState) {
                 }
             }
         } else {
-            val pink = Color(0xFFFF6B8A)
+            val pink = if (Rf.on) Rf.Magenta else Color(0xFFFF6B8A)
             val gold = s.accent
-            val teal = Color(0xFF4DB6AC)
-            val blue = Color(0xFF7C9CFF)
-            val violet = Color(0xFFB07CFF)
+            val teal = if (Rf.on) Rf.Cyan else Color(0xFF4DB6AC)
+            val blue = if (Rf.on) Rf.Indigo else Color(0xFF7C9CFF)
+            val violet = if (Rf.on) Rf.Orchid else Color(0xFFB07CFF)
             item {
                 Row(
                     Modifier.appear(0).fillMaxWidth().padding(horizontal = 20.dp).height(252.dp),
@@ -1964,7 +1964,7 @@ private fun HomeSection(title: String, onClick: (() -> Unit)? = null) {
             Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = onClick != null) { onClick?.invoke() },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, color = Color.White, fontFamily = PrismFont, fontSize = 31.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Color.White, fontFamily = PrismFont, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
             if (onClick != null) {
                 Icon(
                     Icons.Rounded.KeyboardArrowRight,
@@ -1982,7 +1982,7 @@ private fun HomeCard(song: Song, from: List<Song>, s: AppState, modifier: Modifi
     val cur = s.current?.id == song.id
     val cref = remember { CoverRef() }
     Column(modifier.softClick { openFrom(s, song, from, cref, 20f) }.width(150.dp)) {
-        Cover(song, Modifier.size(150.dp).trackCover(cref), 20.dp, 44.sp)
+        Cover(song, Modifier.size(150.dp).trackCover(cref).rfHair(20.dp, cur), 20.dp, 44.sp)
         Spacer(Modifier.height(8.dp))
         Text(
             song.title,
@@ -2072,7 +2072,7 @@ private fun HomeScreenV22(s: AppState) {
                         s.screen = Screen.Library
                     }
                 }
-                item { HomeShelf(history, s) }
+                item { if (Rf.on) RfRecentShelf(history, s) else HomeShelf(history, s) }
             }
             if (speedDial.size >= 3 && Opts.showSpeed) {
                 item {
@@ -2363,7 +2363,7 @@ fun HomeScreen(s: AppState) {
                         s.screen = Screen.Library
                     }
                 }
-                item { HomeShelf(history, s) }
+                item { if (Rf.on) RfRecentShelf(history, s) else HomeShelf(history, s) }
             }
             if (speedDial.size >= 3 && Opts.showSpeed) {
                 item {

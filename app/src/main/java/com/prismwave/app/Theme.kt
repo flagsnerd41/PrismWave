@@ -192,6 +192,7 @@ private val palettes = listOf(
     Palette(Color(0xFF0B1220), Color(0xFF141C2E), Color(0xFF1C2740), Color(0xFFA9B4CC)), // Midnight
     Palette(Color(0xFF121411), Color(0xFF1B1D19), Color(0xFF252822), Color(0xFFC3C8BA))  // ArchiveTune: calm neutral dark, only a light tint of the cover
     ,Palette(Color(0xFF0F0720), Color(0xFF1B1038), Color(0xFF2A1A52), Color(0xFFCDBBF5))  // Vibrant: deep violet, strong cover colors
+    ,Palette(Rf.Charcoal, Rf.S1, Rf.S2, Rf.Dim)  // Refraction: charcoal, spectral violet, electric cyan
 )
 
 private fun pal(): Palette = palettes[Opts.theme.coerceIn(0, palettes.size - 1)]

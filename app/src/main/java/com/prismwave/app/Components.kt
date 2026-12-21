@@ -270,7 +270,7 @@ fun Glass(
             .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent)))
             .border(
                 0.75.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.04f))),
+                if (Rf.on) Rf.edge() else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.04f))),
                 shape
             ),
         content = content
@@ -303,7 +303,7 @@ fun Chip(text: String, selected: Boolean, accent: Color, icon: ImageVector? = nu
         Modifier
             .bounceClick(onClick)
             .clip(RoundedCornerShape(50))
-            .background(if (selected) accent else Color.White.copy(alpha = 0.10f))
+            .rfChipBg(selected, accent)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -331,7 +331,7 @@ fun SectionTitle(text: String, action: String? = null, onAction: () -> Unit = {}
 @Composable
 fun PlayBadge(accent: Color, modifier: Modifier = Modifier) {
     Box(
-        modifier.size(34.dp).clip(CircleShape).background(accent),
+        modifier.size(34.dp).clip(CircleShape).rfFill(accent),
         contentAlignment = Alignment.Center
     ) {
         Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))

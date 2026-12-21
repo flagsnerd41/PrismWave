@@ -239,12 +239,12 @@ fun AppleNavBar(s: AppState) {
                             alpha = pillA
                         }
                         .clip(RoundedCornerShape(29.dp))
-                        .background(Color.White.copy(alpha = 0.20f))
+                        .rfCapsule()
                 )
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     tabs.forEach { t ->
                         val sel = s.screen == t.screen
-                        val fg by animateColorAsState(if (sel) s.accent else Color.White.copy(alpha = 0.96f), tween(260), label = "apfg")
+                        val fg by animateColorAsState(if (sel) (if (Rf.on) Rf.Cyan else s.accent) else Color.White.copy(alpha = 0.96f), tween(260), label = "apfg")
                         Column(
                             Modifier
                                 .weight(1f)

@@ -1168,10 +1168,15 @@ private fun PfAppearancePage(s: AppState) {
             }
         }
         PfChoice(
-            Icons.Rounded.Palette, "Theme", listOf("Warm", "Dark", "AMOLED", "Midnight", "ArchiveTune", "Vibrant"), Opts.theme, a
+            Icons.Rounded.Palette, "Theme", listOf("Warm", "Dark", "AMOLED", "Midnight", "ArchiveTune", "Vibrant", "Refraction"), Opts.theme, a
         ) {
             Opts.theme = it
             Opts.save()
+            if (it == 6 && !Opts.livingBg) {
+                AppColors.pick(Rf.Violet)
+                s.accent = Rf.Violet
+                s.saveSettings()
+            }
         }
         PfAccent(s)
     }
@@ -1863,6 +1868,12 @@ private fun PfAboutPage(s: AppState) {
 @Composable
 private fun PfChangelogPage(s: AppState) {
     val a = s.accent
+    PfChange("Added Refraction design", a, listOf(
+        "New Refraction theme: charcoal with violet, cyan and magenta light. Settings, Appearance, Theme",
+        "Menu bar: the chosen tab sits in a violet to cyan glass capsule with a cyan icon",
+        "Mini player: the ring of light runs in cyan and magenta",
+        "Home: Recently played has a wide hero tile, Quick picks are tonal tiles, Library tiles use the new colors"
+    ))
     PfChange("Added local files, immersive blur setting and soft song switch", a, listOf(
         "Local files: scans this phone for songs longer than 1 minute. Library, Local files",
         "Settings, Player: Immersive blur slider for the blurred backdrop",
