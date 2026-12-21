@@ -38,16 +38,16 @@ import androidx.compose.ui.unit.sp
  * Theme index 6 (Opts.theme == 6) is the Refraction look; every helper falls back to the old look on other themes.
  */
 object Rf {
-    val Charcoal = Color(0xFF0B0B10)
-    val S1 = Color(0xFF14141B)
-    val S2 = Color(0xFF1D1D27)
+    val Charcoal = Color(0xFF060608)
+    val S1 = Color(0xFF101013)
+    val S2 = Color(0xFF1A1A1F)
     val Dim = Color(0xFFA9A7BC)
 
-    val Violet = Color(0xFFA78BFA)
-    val Cyan = Color(0xFF22D3EE)
-    val Magenta = Color(0xFFE879F9)
-    val Indigo = Color(0xFF6D7CFF)
-    val Orchid = Color(0xFFD08BFF)
+    val Violet = Color(0xFFFF7A66)
+    val Cyan = Color(0xFFFFC36B)
+    val Magenta = Color(0xFFFF5C8A)
+    val Indigo = Color(0xFFFF9A6B)
+    val Orchid = Color(0xFFFF8FA3)
 
     val on: Boolean get() = Opts.theme == 6
 
@@ -66,8 +66,8 @@ object Refraction {
     /** runs once: switches existing installs to the Refraction theme and its violet accent */
     fun migrate(ctx: Context) {
         val sp = ctx.applicationContext.getSharedPreferences("prismwave_extras", Context.MODE_PRIVATE)
-        if (sp.getBoolean("refraction1", false)) return
-        sp.edit().putBoolean("refraction1", true).putInt("paletteAccent", Rf.Violet.toArgb()).apply()
+        if (sp.getBoolean("noir1", false)) return
+        sp.edit().putBoolean("noir1", true).putInt("paletteAccent", Rf.Violet.toArgb()).apply()
         Opts.theme = 6
         Opts.save()
         AppColors.palette = Rf.Violet

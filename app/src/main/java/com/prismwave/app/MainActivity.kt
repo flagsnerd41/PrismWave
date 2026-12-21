@@ -1,4 +1,5 @@
 package com.prismwave.app
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -279,7 +280,7 @@ fun Main(s: AppState) {
                             drawContent()
                         }
                     }
-                    .drawBehind { drawRect(Brush.verticalGradient(listOf(tintTop, tintBot))); if (Opts.theme == 6 && !Opts.lite) refractionAtmosphere() }
+                    .drawBehind { drawRect(Brush.verticalGradient(listOf(tintTop, tintBot))); }
             ) {
                 Box(Modifier.fillMaxSize().nestedScroll(HeaderScroll.connection)) {
                     AnimatedContent(
@@ -288,11 +289,10 @@ fun Main(s: AppState) {
                             if (s.reduceMotion) {
                                 fadeIn(tween(120)) togetherWith fadeOut(tween(80))
                             } else {
-                                val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                                (slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { w -> w * dir / 3 } +
-                                    fadeIn(tween(260))) togetherWith
-                                    (slideOutHorizontally(tween(340, easing = FastOutSlowInEasing)) { w -> -w * dir / 3 } +
-                                        fadeOut(tween(180)))
+                                (fadeIn(tween(260, delayMillis = 60)) +
+                                    scaleIn(spring(dampingRatio = 0.85f, stiffness = 380f), initialScale = 0.94f) +
+                                    slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { h -> h / 24 }) togetherWith
+                                    (fadeOut(tween(90)) + scaleOut(tween(200), targetScale = 1.03f))
                             }
                         },
                         label = "screens"

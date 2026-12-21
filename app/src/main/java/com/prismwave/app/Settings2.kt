@@ -1168,7 +1168,7 @@ private fun PfAppearancePage(s: AppState) {
             }
         }
         PfChoice(
-            Icons.Rounded.Palette, "Theme", listOf("Warm", "Dark", "AMOLED", "Midnight", "ArchiveTune", "Vibrant", "Refraction"), Opts.theme, a
+            Icons.Rounded.Palette, "Theme", listOf("Warm", "Dark", "AMOLED", "Midnight", "ArchiveTune", "Vibrant", "Noir"), Opts.theme, a
         ) {
             Opts.theme = it
             Opts.save()
