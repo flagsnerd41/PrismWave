@@ -172,7 +172,7 @@ class AppState(private val ctx: Context) {
     var blurRadius by mutableStateOf(prefs.getFloat("blur", 80f))
     var blurOn by mutableStateOf(prefs.getBoolean("blurOn", true))
     var reduceMotion by mutableStateOf(prefs.getBoolean("reduceMotion", false))
-    var playerStyle by mutableStateOf(prefs.getInt("playerStyle", 1).let { if (it > 2) 1 else it })
+    var playerStyle by mutableStateOf(prefs.getInt("playerStyle", 1).let { if (it > 3) 1 else it })
     var showLogin by mutableStateOf(false)
     var accountMsg by mutableStateOf("")
     var backupMsg by mutableStateOf("")

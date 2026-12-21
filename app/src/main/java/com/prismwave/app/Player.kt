@@ -1,5 +1,6 @@
 package com.prismwave.app
 
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -708,6 +709,8 @@ fun FullPlayer(s: AppState) {
         ) { style ->
             if (false) {
                 Unit
+            } else if (style == 3) {
+                AmbientBody(s, song, { menuDialog = true }, { queueDialog = true })
             } else if (style == 2) {
                 VinylBody(
                     s, song,
@@ -2196,5 +2199,51 @@ fun CoverBlurBackdrop(song: Song) {
                 )
             )
         )
+    }
+}
+
+/** Ambient: the cover colours the whole screen, controls float on one soft glass sheet */
+@Composable
+private fun AmbientBody(s: AppState, song: Song, onMenu: () -> Unit, onQueue: () -> Unit) {
+    val art = rememberArtColor(song)
+    val tint by animateColorAsState(art, tween(if (Opts.lite) 0 else 900), label = "amb")
+    val scale by animateFloatAsState(if (s.playing) 1f else 0.92f, spring(dampingRatio = 0.7f, stiffness = 220f), label = "ambCover")
+    val total = song.seconds.coerceAtLeast(1).toFloat()
+    val cover = RoundedCornerShape(28.dp)
+    val sheet = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp)
+    Box(Modifier.fillMaxSize()) {
+        PlayerBackdrop(s, song)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.35f), Color.Transparent, lerp(tint, Color.Black, 0.6f).copy(alpha = 0.6f)))))
+        Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.padding(top = 10.dp).width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp))
+                .background(Color.White.copy(alpha = 0.45f)).clickable { s.showPlayer = false })
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 34.dp, vertical = 16.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.aspectRatio(1f).shareCover().graphicsLayer {
+                    scaleX = scale; scaleY = scale
+                    alpha = if (FlightState.busy) 0f else 1f
+                }.shadow(30.dp, cover, ambientColor = tint, spotColor = tint)) {
+                    if (VideoSync.showVideo(song)) VideoStage(s, song, Modifier.fillMaxSize().clip(cover))
+                    else TransitionCover(s, song, Modifier.fillMaxSize(), 28.dp, 96.sp, 1000)
+                }
+            }
+            Column(Modifier.fillMaxWidth().clip(sheet)
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), sheet)
+                .navigationBarsPadding().padding(horizontal = 28.dp, vertical = 18.dp)) {
+                TitleRow(s, song, 24.sp, 17.sp, true, onMenu)
+                Spacer(Modifier.height(14.dp))
+                StyledSeekBar(s, total, lerp(tint, Color.White, 0.6f))
+                TimeLabels(s, total)
+                Spacer(Modifier.height(8.dp))
+                TransportRow(s, 44.dp, 76.dp)
+                Spacer(Modifier.height(10.dp))
+                VolumeRow()
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    PlayerIcon(Icons.Rounded.Subtitles, Color.White.copy(alpha = 0.8f)) { Pages.show("lyrics") }
+                    PlayerIcon(Icons.AutoMirrored.Rounded.QueueMusic, Color.White.copy(alpha = 0.8f)) { onQueue() }
+                }
+            }
+        }
     }
 }
