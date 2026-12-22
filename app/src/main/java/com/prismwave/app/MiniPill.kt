@@ -116,7 +116,7 @@ fun MiniPillBody(s: AppState, song: Song, scale: Float) {
                 }
             }
             Spacer(Modifier.width(8.dp))
-            PillButton(Icons.Rounded.SkipPrevious, on, container, 42.dp) { s.prev() }
+            PillButton(false, on, container, 42.dp) { MiniFx.prev++; s.prev() }
             Spacer(Modifier.width(6.dp))
             Box(
                 Modifier.bounceClick { s.toggle() }.size(42.dp).clip(CircleShape).background(on.copy(alpha = 0.22f)),
@@ -125,21 +125,21 @@ fun MiniPillBody(s: AppState, song: Song, scale: Float) {
                 if (s.loading) {
                     CircularProgressIndicator(color = on, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
                 } else {
-                    Icon(if (s.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = on, modifier = Modifier.size(24.dp))
+                    AnimPlayIcon(s.playing, on, 22.dp)
                 }
             }
             Spacer(Modifier.width(6.dp))
-            PillButton(Icons.Rounded.SkipNext, on, container, 42.dp) { s.next() }
+            PillButton(true, on, container, 42.dp) { MiniFx.next++; s.next() }
         }
     }
 }
 
 @Composable
-private fun PillButton(icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Color, fg: Color, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+private fun PillButton(forward: Boolean, bg: Color, fg: Color, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     Box(
         Modifier.bounceClick(onClick).size(size).clip(CircleShape).background(bg),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))
+        AnimSkipIcon(forward, fg, 20.dp)
     }
 }

@@ -1,5 +1,6 @@
 package com.prismwave.app
 
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.rounded.Home
@@ -292,14 +293,14 @@ fun PagesHost(s: AppState) {
         } else if (vert) {
             androidx.compose.animation.slideInVertically(tween(520, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(420))
         } else {
-            slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200))
+            androidx.compose.animation.slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 5 } + fadeIn(tween(200))
         },
         exit = if (vert && SharedCover.rect != null) {
             androidx.compose.animation.ExitTransition.None
         } else if (vert) {
             androidx.compose.animation.slideOutVertically(tween(380, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(300))
         } else {
-            slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(200))
+            androidx.compose.animation.slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it / 5 } + fadeOut(tween(180))
         }
     ) {
         when (last) {
@@ -325,25 +326,28 @@ fun PagesHost(s: AppState) {
 @Composable
 fun SlidePage(s: AppState, title: String, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     BackHandler { Pages.close() }
-    val cur = s.current
     Box(
         Modifier
             .fillMaxSize()
-            .background(Night)
-            .pointerInput(Unit) { detectTapGestures { } }
+            .background(Color.Black.copy(alpha = 0.55f))
+            .pointerInput(Unit) { detectTapGestures { Pages.close() } },
+        contentAlignment = Alignment.BottomCenter
     ) {
-        if (cur != null) {
-            Cover(cur, if (Opts.lite) Modifier.fillMaxSize() else Modifier.fillMaxSize().blur(60.dp), 0.dp, 120.sp, quality = if (Opts.lite || Perf.on) 240 else 400)
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)))
-        }
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.86f)
+                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .background(Color(0xFF17171B))
+                .pointerInput(Unit) { detectTapGestures { } }
+                .navigationBarsPadding()
+        ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 14.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                RoundBtn(Icons.Rounded.ArrowBack, 0.9f, { Pages.close() })
-                Spacer(Modifier.width(14.dp))
-                Text(title, color = Color.White, fontFamily = PrismFont, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(title, Modifier.weight(1f), color = Color.White, fontFamily = PrismFont, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                RoundBtn(Icons.Rounded.Close, 0.9f, { Pages.close() })
             }
             Column(
                 Modifier

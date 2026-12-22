@@ -257,7 +257,7 @@ private fun BlurBand(song: Song, radius: androidx.compose.ui.unit.Dp, from: Floa
 
 @Composable
 fun PlaylistScreen2(s: AppState, id: String) {
-    DisposableEffect(id) { onDispose { Noir.editList = false } }; if (!Noir.editList) { NoirPlaylist(s, id); return }
+    DisposableEffect(id) { onDispose { PlaylistEdit.on = false } }; if (!PlaylistEdit.on) { PlaylistScreen3(s, id); return }
     val pl = s.playlists.find { it.id == id }
     if (pl == null) {
         LaunchedEffect(Unit) { s.openPlaylist = null }

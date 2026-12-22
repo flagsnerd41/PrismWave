@@ -76,6 +76,7 @@ fun PlaylistMenuPopup(s: AppState, id: String, open: Boolean, anchor: Rect?, onD
     if (!ever) return
     val pl = s.playlists.find { it.id == id } ?: return
     val items = listOf(
+        GlassItem(Icons.Rounded.QueueMusic, "Reorder songs") { PlaylistEdit.on = true },
         GlassItem(Icons.Rounded.Edit, "Rename") {
             Pages.askName("Rename playlist", pl.name, { n -> s.renamePlaylist(pl.id, n) })
         },

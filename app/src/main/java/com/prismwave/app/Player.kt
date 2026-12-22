@@ -290,7 +290,6 @@ fun NavBar(s: AppState) {
 
 @Composable
 fun MiniPlayer(s: AppState) {
-    NoirMini(s); return
     val song = s.current ?: return
     val art = rememberArtColor(song)
     var shown by remember { mutableStateOf(false) }
@@ -399,25 +398,11 @@ fun MiniPlayer(s: AppState) {
                         if (s.loading) {
                             CircularProgressIndicator(color = Night, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
                         } else {
-                            AnimatedContent(
-                                targetState = s.playing,
-                                transitionSpec = {
-                                    (fadeIn(tween(160)) + scaleIn(initialScale = 0.5f)) togetherWith
-                                        (fadeOut(tween(100)) + scaleOut(targetScale = 0.5f))
-                                },
-                                label = "miniplay"
-                            ) { p ->
-                                Icon(
-                                    if (p) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Night,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
+                            AnimPlayIcon(s.playing, Night, 24.dp)
                         }
                     }
-                    Box(Modifier.bounceClick { s.next() }.size(48.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.FastForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                    Box(Modifier.bounceClick { MiniFx.next++; s.next() }.size(48.dp), contentAlignment = Alignment.Center) {
+                        AnimSkipIcon(true, Color.White, 28.dp)
                     }
                 }
                 val frac = (s.position / song.seconds.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -595,7 +580,6 @@ object PlayerMorph {
 
 @Composable
 fun FullPlayer(s: AppState) {
-    if (!Noir.classic) { NoirPlayer(s); return }
     val song = s.current ?: return
     var sleepDialog by remember { mutableStateOf(false) }
     var addDialog by remember { mutableStateOf(false) }
@@ -1691,218 +1675,31 @@ private fun PlayerMenuSheet(
         MenuAction(Icons.Rounded.Subtitles, "Lyrics", false) { close(); Pages.show("lyrics") },
         MenuAction(Icons.Rounded.DirectionsCar, "Car mode", false) { close(); Pages.show("car") }
     )
-    val cfg = LocalConfiguration.current
-    val maxH = (cfg.screenHeightDp * 0.80f).dp
-    val popW = minOf(cfg.screenWidthDp - 24, 290).dp
-    val open = remember { Animatable(0f) }
-    LaunchedEffect(visible) {
-        if (visible) {
-            open.animateTo(1f, spring(dampingRatio = 0.70f, stiffness = 250f))
-        } else {
-            open.animateTo(0f, tween(200, easing = FastOutSlowInEasing))
-        }
-    }
-    val o = open.value
-    val openHalf: () -> Unit = {
-        PlayerStage.half = true
-        close()
-    }
-    val latestOpenHalf by rememberUpdatedState(openHalf)
-    val swipeConn = remember {
-        object : NestedScrollConnection {
-            var acc = 0f
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < 0f) {
-                    acc += -available.y
-                    if (acc > 100f) {
-                        acc = 0f
-                        latestOpenHalf()
-                    }
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                acc = 0f
-                return Velocity.Zero
-            }
-        }
-    }
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = o.coerceIn(0f, 1f) }
-                .background(Color.Black.copy(alpha = 0.16f))
-                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { close() }
-        )
-        // a card that grows out of the three dots button: it opens down from it, or up when the button is low on the screen
-        val anchor = MenuAnchor.rect
-        val dens = LocalDensity.current
-        val screenW = with(dens) { cfg.screenWidthDp.dp.toPx() }
-        val screenH = with(dens) { cfg.screenHeightDp.dp.toPx() }
-        val popWpx = with(dens) { popW.toPx() }
-        val gap = with(dens) { 8.dp.toPx() }
-        val edge = with(dens) { 12.dp.toPx() }
-        val down = anchor == null || anchor.center.y < screenH * 0.5f
-        var cardH by remember { mutableStateOf(0) }
-        val cardLeft = if (anchor != null) {
-            (anchor.right + gap).coerceAtMost(screenW - edge) - popWpx
-        } else {
-            screenW - edge - popWpx
-        }
-        val cardTop = if (anchor == null) {
-            with(dens) { 62.dp.toPx() }
-        } else if (down) {
-            anchor.bottom + gap
-        } else {
-            (anchor.top - gap - cardH).coerceAtLeast(edge)
-        }
-        val originX = (((anchor?.center?.x ?: screenW) - cardLeft) / popWpx).coerceIn(0f, 1f)
-        val originY = if (down) 0f else 1f
-        val roomDp = if (anchor == null || down) maxH else minOf(maxH, with(dens) { ((anchor.top - gap - edge) / density).dp })
-        val bd = LocalBackdrop.current
-        // menu style: 0 = Liquid glass, 1 = Blur, 2 = Material You (Lite mode with the M3 look always uses Material You)
-        val ms = if (Dec9Prefs.m3()) 2 else Dec9Prefs.menuStyle
-        val menuCs = rememberM3(rememberArtColor(song))
-        val glassOk = ms == 0 && Build.VERSION.SDK_INT >= 33 && !Opts.lite && bd != null && bd.enabled && bd.size.width > 0
-        val scroll = rememberScrollState()
-        val cardShape = RoundedCornerShape(32.dp)
-        val cardContent: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().background(if (ms == 2) Color.Transparent else Color.Black.copy(alpha = 0.22f))) {
-                // swipe up on this handle, or on the menu, to open the half lyrics view
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .pointerInput(Unit) {
-                            var acc = 0f
-                            detectVerticalDragGestures(
-                                onDragStart = { acc = 0f },
-                                onDragEnd = { if (acc < -50f) latestOpenHalf() },
-                                onVerticalDrag = { _, dy -> acc += dy }
-                            )
-                        }
-                        .padding(top = 10.dp, bottom = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.35f)))
-                }
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer(alpha = 0.99f)
-                        .drawWithContent {
-                            drawContent()
-                            // a soft fade (never a hard cut) when the menu is taller than the room it has
-                            if (scroll.canScrollForward) {
-                                val f = 28.dp.toPx()
-                                drawRect(
-                                    brush = Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - f, endY = size.height),
-                                    blendMode = BlendMode.DstIn
-                                )
-                            }
-                        }
-                        .nestedScroll(swipeConn)
-                        .verticalScroll(scroll)
-                        .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
-                ) {
-            val isDown = DownloadStore.isDownloaded(song)
-            val dlProg = DownloadStore.progress[song.id]
-            fun act(label: String) = actions.first { it.label == label }.run
-            IosMenuBody(
-                s, song, o, VolPrefs.showMenu, { VolumeCard(s.accent) }, liked, isDown, dlProg,
-                onDownload = {
-                    if (isDown) {
-                        DownloadStore.remove(ctx, song)
-                        toast("Download removed")
-                    } else if (dlProg == null) {
-                        DownloadStore.start(ctx, song)
-                        toast("Downloading")
-                    }
-                },
-                onLike = actions.first { it.label == "Like" || it.label == "Unlike" }.run,
-                onShare = act("Share"),
-                library = listOf(
-                    IosItem(Icons.Rounded.PlaylistAdd, "Add to playlist", null, act("Add to playlist")),
-                    IosItem(Icons.Rounded.QueueMusic, "Queue", null, act("Queue")),
-                    IosItem(Icons.Rounded.Radio, "Start radio", null, act("Start radio")),
-                    IosItem(Icons.Rounded.Bedtime, "Sleep timer", null, act("Sleep timer"))
-                ),
-                more = listOf(
-                    IosItem(Icons.Rounded.Subtitles, "Lyrics", null, act("Lyrics")),
-                    IosItem(Icons.Rounded.DirectionsCar, "Car mode", null, act("Car mode")),
-                    IosItem(Icons.Rounded.Person, "View artist", song.artist) { Pages.openCollection(song.artist, "", 3) },
-                    IosItem(Icons.Rounded.ContentCopy, "Copy link", null, act("Copy link"))
-                ),
-                tools = listOf(
-                    IosItem(Icons.Rounded.Info, "Details", null) { details = true },
-                    IosItem(Icons.Rounded.Equalizer, "Equalizer", null) { Pages.show("eq") },
-                    IosItem(Icons.Rounded.Speed, "Tempo and Pitch", "x" + "%.2f".format(s.tempo) + "  •  x" + "%.2f".format(s.pitch)) { tempoOpen = true }
-                )
-            )
-                }
-            }
-        }
-        Box(
-            Modifier
-                .offset { IntOffset(cardLeft.roundToInt().coerceAtLeast(0), cardTop.roundToInt().coerceAtLeast(0)) }
-                .width(popW)
-                .heightIn(max = roomDp)
-                .onSizeChanged { cardH = it.height }
-                .graphicsLayer {
-                    // the card grows out of the three dots: small and round at first, then it opens to its full size
-                    // a liquid blob: it wobbles a little wider and flatter while it stretches open
-                    val wob = kotlin.math.sin(o.coerceIn(0f, 1f) * Math.PI.toFloat())
-                    scaleX = (0.12f + 0.88f * o) * (1f + 0.05f * wob)
-                    scaleY = (0.06f + 0.94f * (o * 1.04f)) * (1f - 0.03f * wob)
-                    alpha = (o * 2.4f).coerceIn(0f, 1f)
-                    transformOrigin = TransformOrigin(originX, originY)
-                    shadowElevation = 24.dp.toPx() * o.coerceIn(0f, 1f)
-                    shape = cardShape
-                    clip = false
-                }
-                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }
-        ) {
-            if (glassOk && bd != null && Build.VERSION.SDK_INT >= 33) {
-                // real liquid glass: the player behind the card is bent at the edges and blurred inside
-                LiquidGlassImpl(bd, Modifier.fillMaxWidth(), 32.dp) { cardContent() }
-            } else if (ms == 2) {
-                // Material You: a solid tonal card in the colors of the song, nothing heavy to draw
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(cardShape)
-                        .background(menuCs.surfaceContainerHigh)
-                        .border(0.8.dp, menuCs.outlineVariant.copy(alpha = 0.6f), cardShape)
-                ) { cardContent() }
-            } else if (ms == 1) {
-                // Blur: a light frosted card (one small blur, no shader)
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(cardShape)
-                        .frosted(cardShape, Color(0xFF1C1C20).copy(alpha = 0.55f), 1.2f, base = Color(0xFF1C1C20).copy(alpha = 0.96f))
-                        .border(0.8.dp, Color.White.copy(alpha = 0.16f), cardShape)
-                ) { cardContent() }
-            } else {
-                // weak phones: a plain dark card, no blur, no shader
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(cardShape)
-                        .background(Night.copy(alpha = if (Opts.lite) 1f else 0.88f))
-                        .border(0.8.dp, Color.White.copy(alpha = 0.14f), cardShape)
-                ) { cardContent() }
-            }
-        }
-    }
+    fun act(label: String) = actions.first { it.label == label }.run
+    val isDown = DownloadStore.isDownloaded(song)
+    val dl = DownloadStore.progress[song.id]
+    val quick = listOf(
+        GlassItem(Icons.Rounded.Download, if (isDown) "Remove" else if (dl != null) "${(dl * 100).toInt()}%" else "Download") {
+            if (isDown) DownloadStore.remove(ctx, song) else if (dl == null) DownloadStore.start(ctx, song)
+        },
+        GlassItem(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favourite") { s.toggleLike(song) },
+        GlassItem(Icons.Rounded.Share, "Share", run = act("Share"))
+    )
+    val rows = listOf(
+        GlassItem(Icons.Rounded.PlaylistAdd, "Add to Playlist", dividerAfter = true, run = act("Add to playlist")),
+        GlassItem(Icons.Rounded.Person, "Go to Artist", sub = song.artist) { close(); Pages.openCollection(song.artist, "", 3) },
+        GlassItem(Icons.Rounded.Info, "View Credits", dividerAfter = true) { close(); Pages.show("details", song) },
+        GlassItem(Icons.Rounded.QueueMusic, "Queue", run = act("Queue")),
+        GlassItem(Icons.Rounded.Subtitles, "Lyrics", run = act("Lyrics")),
+        GlassItem(Icons.Rounded.Radio, "Start radio", run = act("Start radio")),
+        GlassItem(Icons.Rounded.Bedtime, "Sleep timer", run = act("Sleep timer")),
+        GlassItem(Icons.Rounded.Speed, "Tempo and Pitch") { tempoOpen = true },
+        GlassItem(Icons.Rounded.Equalizer, "Equalizer") { close(); Pages.show("eq") },
+        GlassItem(Icons.Rounded.DirectionsCar, "Car mode", run = act("Car mode")),
+        GlassItem(Icons.Rounded.ContentCopy, "Copy link", run = act("Copy link"))
+    )
+    PrismMenu(visible, MenuAnchor.rect, quick, rows, rememberArtColor(song), close)
     GlassSpeedMenu(s, tempoOpen, null) { tempoOpen = false }
-    if (details) {
-        LaunchedEffect(Unit) {
-            Pages.show("details", song)
-            details = false
-        }
-    }
 }
 
 object MiniStyle {

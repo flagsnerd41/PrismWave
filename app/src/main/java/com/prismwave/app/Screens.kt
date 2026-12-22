@@ -967,7 +967,6 @@ fun SongListScreen(s: AppState, title: String) {
 
 @Composable
 fun PlaylistScreen(s: AppState, id: String) {
-    DisposableEffect(id) { onDispose { Noir.editList = false } }; if (!Noir.editList) { NoirPlaylist(s, id); return }
     val pl = s.playlists.find { it.id == id }
     if (pl == null) {
         LaunchedEffect(Unit) { s.openPlaylist = null }

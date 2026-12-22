@@ -1243,6 +1243,10 @@ private fun PfAppearancePage(s: AppState) {
                 GlassIcons.set(navCtx, it)
             }
         }
+        IconBlur.init(navCtx)
+        PfSwitch(Icons.Rounded.AutoAwesome, "Icon blur", "Soft blur and glow on the menu bar icons", IconBlur.on, a) {
+            IconBlur.set(navCtx, it)
+        }
         PfChoice(
             Icons.Rounded.Palette, "Navigation style", listOf("Classic", "Pill", "Apple Music"), NavPrefs.style, a,
             "Classic: the old bar with the round Search button. Pill: one bar with a typing box. Apple Music: icon over name, light capsule on the chosen tab"
@@ -1346,9 +1350,7 @@ private fun PfAppearancePage(s: AppState) {
             XmasPrefs.mode = it
             XmasPrefs.save()
         }
-        PfSwitch(Icons.Rounded.AutoAwesome, "Snow", "Falls with your phone's tilt, piles up and gets plowed away", XmasPrefs.snow, a) {
-            XmasPrefs.snow = it
-            XmasPrefs.save()
+        PfSwitch(Icons.Rounded.AutoAwesome, "Snow (under development)", "Paused for now, coming back later", false, a) {
         }
         PfSlider(
             Icons.Rounded.Speed, "Snow amount", (XmasPrefs.intensity * 100).toInt().toString() + "%",

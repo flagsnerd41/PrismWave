@@ -110,7 +110,7 @@ object GlassIcons {
  */
 fun Modifier.liquidGlyph(blur: Dp = 0.dp, glow: Color? = null): Modifier = composed {
     // icon blur removed: it made weak phones lag
-    if (true) return@composed this
+    if (!IconBlur.on || (blur == 0.dp && glow == null)) return@composed this
     val backdrop = LocalBackdrop.current
     val canBlur = Build.VERSION.SDK_INT >= 31
     // the overlap look only works on the liquid glass bar

@@ -218,7 +218,6 @@ fun MorphPopup(
     }
 }
 
-/** A glass menu that morphs out of [anchor]. Drag a finger over the rows and let go to choose one. */
 @Composable
 fun GlassMorphMenu(
     open: Boolean,
@@ -226,127 +225,10 @@ fun GlassMorphMenu(
     items: List<GlassItem>,
     onDismiss: () -> Unit
 ) {
-    val width = 252.dp
-    val vPad = 6.dp
-    val heights = items.map { if (it.tall) 66.dp else 50.dp }
-    val fullH = heights.fold(0.dp) { a, b -> a + b } + vPad * 2
-    val tops = remember(items.size) {
-        var a = vPad
-        heights.map { hh ->
-            val t = a
-            a += hh
-            t
-        }
+    val wrapped = items.map { it ->
+        GlassItem(it.icon, it.label, it.checked, it.sub, it.tall, it.dividerAfter, it.leading) { onDismiss(); it.run() }
     }
-    var hover by remember { mutableStateOf(-1) }
-    var last by remember { mutableStateOf(0) }
-    LaunchedEffect(hover) { if (hover >= 0) last = hover }
-    val itemsNow = rememberUpdatedState(items)
-    val hasCheck = items.any { it.checked != null }
-    MorphPopup(open, anchor, width, fullH, onDismiss) { pv ->
-        val target = if (hover >= 0) hover else last
-        val hy by animateDpAsState(tops[target.coerceIn(0, tops.lastIndex)], spring(dampingRatio = 0.8f, stiffness = 500f), label = "gmhy")
-        val ha by animateFloatAsState(if (hover >= 0) 1f else 0f, tween(120), label = "gmha")
-        Box(
-            Modifier
-                .fillMaxSize()
-                .pointerInput(items.size) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        fun idxAt(y: Float): Int {
-                            var acc = vPad.toPx()
-                            for (i in heights.indices) {
-                                val hp = heights[i].toPx()
-                                if (y >= acc && y < acc + hp) return i
-                                acc += hp
-                            }
-                            return -1
-                        }
-                        hover = idxAt(down.position.y)
-                        while (true) {
-                            val ev = awaitPointerEvent()
-                            val ch = ev.changes.firstOrNull() ?: break
-                            hover = idxAt(ch.position.y)
-                            if (ch.changedToUp()) {
-                                val i = hover
-                                hover = -1
-                                ch.consume()
-                                if (i >= 0 && i < itemsNow.value.size) {
-                                    onDismiss()
-                                    itemsNow.value[i].run()
-                                }
-                                break
-                            }
-                            if (!ch.pressed) {
-                                hover = -1
-                                break
-                            }
-                            ch.consume()
-                        }
-                    }
-                }
-        ) {
-            // the highlight that follows the finger
-            Box(
-                Modifier
-                    .padding(horizontal = 6.dp)
-                    .offset(y = hy)
-                    .fillMaxWidth()
-                    .height(heights[target.coerceIn(0, heights.lastIndex)])
-                    .graphicsLayer { alpha = ha }
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White.copy(alpha = 0.14f))
-            )
-            Column(Modifier.fillMaxWidth().padding(vertical = vPad)) {
-                items.forEachIndexed { i, item ->
-                    Reveal(
-                        pv, i,
-                        Modifier
-                            .fillMaxWidth()
-                            .height(heights[i])
-                            .drawBehind {
-                                if (item.dividerAfter) {
-                                    drawLine(
-                                        Color.White.copy(alpha = 0.14f),
-                                        Offset(18.dp.toPx(), size.height),
-                                        Offset(size.width - 18.dp.toPx(), size.height),
-                                        1f
-                                    )
-                                }
-                            }
-                    ) {
-                        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (hasCheck) {
-                                Box(Modifier.width(22.dp)) {
-                                    if (item.checked == true) {
-                                        Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                Spacer(Modifier.width(6.dp))
-                            }
-                            val lead = item.leading
-                            if (lead != null) {
-                                lead()
-                                Spacer(Modifier.width(14.dp))
-                            } else if (item.icon != null) {
-                                Icon(item.icon, contentDescription = null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(21.dp))
-                                Spacer(Modifier.width(14.dp))
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    item.label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                                )
-                                if (item.sub != null) {
-                                    Text(item.sub, color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    PrismMenu(open, anchor, emptyList(), wrapped, Color(0xFF2A2A30), onDismiss)
 }
 
 // ------------------------------------------------------------ glass speed menu

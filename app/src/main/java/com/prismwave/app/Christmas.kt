@@ -48,6 +48,8 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
+const val SNOW_PAUSED = true
+
 // Christmas theme settings. Mode: 0 = Auto (Dec 1 to Jan 6), 1 = always on, 2 = off.
 object XmasPrefs {
     private var p: SharedPreferences? = null
@@ -189,7 +191,7 @@ private fun pileTaper(i: Int): Float {
 fun XmasOverlayOld(s: AppState) {
     val ctx = LocalContext.current
     remember { XmasPrefs.init(ctx); 0 }
-    if (!XmasPrefs.active() || !XmasPrefs.snow) return
+    if (!XmasPrefs.active() || !XmasPrefs.snow || SNOW_PAUSED) return
     val d = LocalDensity.current.density
     var tick by remember { mutableStateOf(0L) }
     var originX by remember { mutableStateOf(0f) }
