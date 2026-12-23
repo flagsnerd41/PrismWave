@@ -1,5 +1,15 @@
 package com.prismwave.app
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -130,17 +140,45 @@ private fun Modifier.flightBox(rect: () -> FloatArray): Modifier = this.layout {
     layout(constraints.maxWidth, constraints.maxHeight) { p.place(r[0].roundToInt(), r[1].roundToInt()) }
 }
 
+// 0 = normal cover, 1 = fully a water drop
+private fun dropAmount(v: Float): Float {
+    val x = (minOf(v, 1f - v) / 0.32f).coerceIn(0f, 1f)
+    return x * x * (3f - 2f * x)
+}
+
+// a rounded square that can turn into a drop with its tip trailing behind
+private fun dropShape(radius: Float, tip: Float, flip: Boolean) = GenericShape { size, _ ->
+    val w = size.width
+    val h = size.height
+    val r = minOf(radius, w / 2f, h / 2f)
+    val b = r + (h * 0.55f - r) * tip
+    fun y(v: Float) = if (flip) h - v else v
+    moveTo(r, y(0f))
+    lineTo(w - r, y(0f))
+    cubicTo(w - r * 0.45f, y(0f), w, y(r * 0.45f), w, y(r))
+    lineTo(w, y(h - b))
+    cubicTo(w, y(h - b * 0.45f), w / 2f + r * 0.55f * (1f - tip), y(h - b * 0.3f * tip), w / 2f, y(h))
+    cubicTo(w / 2f - r * 0.55f * (1f - tip), y(h - b * 0.3f * tip), 0f, y(h - b * 0.45f), 0f, y(h - b))
+    lineTo(0f, y(r))
+    cubicTo(0f, y(r * 0.45f), r * 0.45f, y(0f), r, y(0f))
+    close()
+}
+
 private fun flightRect(): FloatArray {
     val f = FlightGeo.source()
     val t = FlightGeo.target()
     if (f == null || t == null || !FlightState.busy) return floatArrayOf(0f, 0f, 1f, 1f)
     val v = PlayerMorph.p.value.coerceIn(0f, 1f)
-    return floatArrayOf(
-        f.left + (t.left - f.left) * v,
-        f.top + (t.top - f.top) * v,
-        f.width + (t.width - f.width) * v,
-        f.height + (t.height - f.height) * v
-    )
+    val drop = dropAmount(v)
+    val w = f.width + (t.width - f.width) * v
+    val h = f.height + (t.height - f.height) * v
+    // mid-air the cover gathers into a small drop, a bit taller than wide
+    val dw = minOf(w, h) * 0.62f
+    val cw = w + (dw - w) * drop
+    val ch = h + (dw * 1.3f - h) * drop
+    val cx = f.center.x + (t.center.x - f.center.x) * v
+    val cy = f.center.y + (t.center.y - f.center.y) * v
+    return floatArrayOf(cx - cw / 2f, cy - ch / 2f, cw, ch)
 }
 
 // The cover flies between the mini player and the full player. Its place is worked out from PlayerMorph.p on every frame,
@@ -175,6 +213,32 @@ fun CoverFlight(s: AppState) {
             FlightState.allowed = on && PlayerStage.stage == 0 && Pages.open != "lyrics"
         }
     }
+    // the drop lands and its water spreads around the player
+    val splash = remember { Animatable(1f) }
+    LaunchedEffect(s.showPlayer) {
+        if (s.showPlayer && !s.reduceMotion) {
+            snapshotFlow { PlayerMorph.p.value }.first { it >= 0.96f }
+            splash.snapTo(0f)
+            splash.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing))
+        } else splash.snapTo(1f)
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val k = splash.value
+        val t = FlightGeo.target()
+        if (k < 1f && t != null) {
+            val reach = size.height * 0.75f
+            for (i in 0..2) {
+                val q = ((k - i * 0.14f) / 0.72f).coerceIn(0f, 1f)
+                if (q <= 0f || q >= 1f) continue
+                val grow = reach * q
+                val rect = t.inflate(grow)
+                val corner = CornerRadius(20.dp.toPx() + grow)
+                val a = (1f - q) * (1f - q)
+                drawRoundRect(Color.White.copy(alpha = 0.10f * a), rect.topLeft, rect.size, corner, style = Stroke(34.dp.toPx() * (1f - q * 0.5f)))
+                drawRoundRect(Color.White.copy(alpha = 0.55f * a), rect.topLeft, rect.size, corner, style = Stroke(1.6.dp.toPx()))
+            }
+        }
+    }
     val song = s.current
     if (!FlightState.allowed || song == null) return
     Box(Modifier.fillMaxSize()) {
@@ -192,13 +256,25 @@ fun CoverFlight(s: AppState) {
                         val r0 = if (FlightGeo.startRadius >= 0f) FlightGeo.startRadius
                         else if (MiniStyle.pill) f.width / d / 2f else 15f
                         val r1 = if (FlightGeo.circle()) t.width / d / 2f else if (FlightGeo.wide()) 0f else 20f
-                        shape = RoundedCornerShape((r0 + (r1 - r0) * v).coerceAtLeast(0f).dp)
+                        val drop = dropAmount(v)
+                        val base = (r0 + (r1 - r0) * v).coerceAtLeast(0f) * d
+                        shape = dropShape(base + (size.width / 2f - base) * drop, drop, !s.showPlayer)
                         clip = true
                     }
                     compositingStrategy = if (FlightGeo.wide()) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                 }
                 .drawWithContent {
                     drawContent()
+                    // wet glass shine while it is a drop
+                    val wet = dropAmount(PlayerMorph.p.value.coerceIn(0f, 1f))
+                    if (wet > 0f) {
+                        drawRect(Brush.radialGradient(
+                            listOf(Color.White.copy(alpha = 0.75f * wet), Color.Transparent),
+                            center = Offset(size.width * 0.32f, size.height * 0.26f), radius = size.width * 0.3f))
+                        drawRect(Brush.radialGradient(
+                            0.6f to Color.Transparent, 1f to Color.White.copy(alpha = 0.55f * wet),
+                            center = center, radius = size.width * 0.62f))
+                    }
                     if (FlightGeo.wide()) {
                         // the same soft fade the Immersive cover stage has, blended in while the cover lands
                         val k = PlayerMorph.p.value.coerceIn(0f, 1f)

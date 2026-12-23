@@ -1,6 +1,18 @@
 package com.prismwave.app
 
 import android.os.Build
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,68 +80,66 @@ fun PrismMenu(
             shown = false
         }
     }
-    if (!shown) return
-    var up by remember { mutableStateOf(true) }
-    val place = remember(anchor) {
-        object : PopupPositionProvider {
-            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-                val maxX = maxOf(0, windowSize.width - popupContentSize.width)
-                val maxY = maxOf(0, windowSize.height - popupContentSize.height)
-                if (anchor == null) return IntOffset(maxX / 2, maxY / 2)
-                up = anchor.center.y > windowSize.height / 2
-                val y = if (up) anchor.bottom.roundToInt() - popupContentSize.height else anchor.top.roundToInt()
-                return IntOffset((anchor.right.roundToInt() - popupContentSize.width).coerceIn(0, maxX), y.coerceIn(0, maxY))
-            }
-        }
+    val owner = remember { Any() }
+    DisposableEffect(owner) { onDispose { MenuHost.hide(owner) } }
+    if (!shown) {
+        SideEffect { MenuHost.hide(owner) }
+        return
     }
     val maxH = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
     // 0 = Liquid glass, 1 = Blur, 2 = Material You
     val style = Dec9Prefs.menuStyle
     val corner = if (style == 2) 16f else 34f
     val scheme = ThemeState.scheme ?: remember(tint) { ThemeState.make(tint, 2) }
-    Popup(popupPositionProvider = place, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        // real blur of what is behind the menu (Android 12+, only if the phone allows it)
-        val view = androidx.compose.ui.platform.LocalView.current
-        var blurred by remember { mutableStateOf(false) }
-        DisposableEffect(style) {
-            val root = view.rootView
-            val lp = root.layoutParams as? android.view.WindowManager.LayoutParams
-            val wm = root.context.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager
-            if (Build.VERSION.SDK_INT >= 31 && lp != null && !Opts.lite && style != 2 && wm.isCrossWindowBlurEnabled) {
-                lp.flags = lp.flags or android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                lp.blurBehindRadius = if (style == 1) 70 else 18
-                wm.updateViewLayout(root, lp)
-                blurred = true
-            }
-            onDispose { }
-        }
-        val dark = lerp(Color(0xFF0E0A0B), tint, 0.24f)
-        val bg = when {
-            style == 2 -> scheme.surfaceContainerHigh
-            !blurred -> dark.copy(alpha = 0.97f)
-            style == 1 -> dark.copy(alpha = 0.6f)
-            else -> dark.copy(alpha = 0.82f)
-        }
-        val rim = when (style) {
-            0 -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.18f)))
-            1 -> SolidColor(Color.White.copy(alpha = 0.08f))
-            else -> SolidColor(Color.Transparent)
-        }
-        Box(
-            Modifier
-                .width(272.dp)
-                .heightIn(max = maxH)
-                .graphicsLayer {
-                    val f = p.value.coerceIn(0f, 1f)
-                    shape = MorphShape(anchor?.width ?: 44f, anchor?.height ?: 44f, p.value.coerceAtLeast(0f), q.value.coerceAtLeast(0f), up, corner)
-                    clip = true
-                    alpha = (f * 8f).coerceAtMost(1f)
-                }
-                .background(bg)
-                .border(1.dp, rim, androidx.compose.foundation.shape.RoundedCornerShape(corner.dp))
-        ) {
+    val menu: @Composable (GraphicsLayer) -> Unit = { root ->
+        val glass = rememberGraphicsLayer()
+        val lens = remember { lensOrNull() }
+        var pos by remember { mutableStateOf(Offset.Zero) }
+        var touchY by remember { mutableFloatStateOf(-1f) }
+        var up by remember { mutableStateOf(true) }
+        val useGlass = Build.VERSION.SDK_INT >= 31 && !Opts.lite && style != 2
+        androidx.activity.compose.BackHandler { onDismiss() }
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onDismiss() } })
+        Layout(content = {
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        shape = RoundedCornerShape(minOf(corner.dp.toPx(), size.minDimension / 2f))
+                        clip = true
+                        alpha = (p.value * 8f).coerceIn(0f, 1f)
+                        // a soft water wobble while it opens
+                        val wob = kotlin.math.sin(p.value.coerceIn(0f, 1f) * 3.14159f)
+                        scaleX = 1f + 0.05f * wob
+                        scaleY = 1f - 0.035f * wob
+                    }
+                    .onGloballyPositioned { pos = it.positionInRoot() }
+                    .drawBehind {
+                        if (useGlass) {
+                            val blur = (if (style == 1) 28.dp else 5.dp).toPx()
+                            glass.renderEffect = if (lens != null && style == 0 && Build.VERSION.SDK_INT >= 33)
+                                (lens as GlassLens).effect(size.width, size.height, corner.dp.toPx(), 26.dp.toPx(), blur)
+                            else BlurEffect(blur, blur, TileMode.Clamp)
+                            glass.record(IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))) {
+                                translate(-pos.x, -pos.y) { drawLayer(root) }
+                            }
+                            drawLayer(glass)
+                            drawRect(lerp(Color(0xFF0E0A0B), tint, 0.24f).copy(alpha = if (style == 1) 0.55f else 0.42f))
+                        } else {
+                            drawRect(if (style == 2) scheme.surfaceContainerHigh else lerp(Color(0xFF0E0A0B), tint, 0.24f).copy(alpha = 0.97f))
+                        }
+                    }
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.32f))),
+                        RoundedCornerShape(corner.dp)
+                    )
+                    .pointerInput(Unit) { detectTapGestures { } }
+            ) {
             Column(
                 Modifier
+                    .wrapContentSize(if (up) Alignment.BottomEnd else Alignment.TopEnd, unbounded = true)
+                    .width(272.dp)
+                    .heightIn(max = maxH)
                     .graphicsLayer {
                         val f = p.value.coerceIn(0f, 1f)
                         scaleX = 0.72f + 0.28f * p.value
@@ -140,6 +150,22 @@ fun PrismMenu(
                             val r = (1f - f) * 12.dp.toPx() + 0.5f
                             BlurEffect(r, r, TileMode.Decal)
                         } else null
+                    }
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val c = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.first()
+                                touchY = if (c.pressed) c.position.y else -1f
+                            }
+                        }
+                    }
+                    .drawBehind {
+                        if (touchY >= 0f) drawRoundRect(
+                            Color.White.copy(alpha = 0.13f),
+                            Offset(8.dp.toPx(), touchY - 23.dp.toPx()),
+                            Size(size.width - 16.dp.toPx(), 46.dp.toPx()),
+                            CornerRadius(23.dp.toPx())
+                        )
                     }
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 6.dp)
@@ -177,8 +203,26 @@ fun PrismMenu(
                     if (item.dividerAfter) MenuLine()
                 }
             }
+            }
+        }, modifier = Modifier.fillMaxSize()) { ms, c ->
+            val fullW = 272.dp.roundToPx()
+            val aw = anchor?.width ?: 44f
+            val ah = anchor?.height ?: 44f
+            val cap = maxH.roundToPx()
+            val fullH = ms[0].maxIntrinsicHeight(fullW).coerceIn(1, cap)
+            val w = (aw + (fullW - aw) * p.value).coerceAtLeast(1f).roundToInt()
+            val h = (ah + (fullH - ah) * q.value).coerceAtLeast(1f).roundToInt()
+            val item = ms[0].measure(Constraints.fixed(w, h))
+            layout(c.maxWidth, c.maxHeight) {
+                up = anchor == null || anchor.center.y > c.maxHeight / 2
+                val right = anchor?.right?.roundToInt() ?: ((c.maxWidth + fullW) / 2)
+                val y = if (anchor == null) (c.maxHeight - h) / 2
+                else if (up) anchor.bottom.roundToInt() - h else anchor.top.roundToInt()
+                item.place((right - w).coerceIn(0, maxOf(0, c.maxWidth - w)), y.coerceIn(0, maxOf(0, c.maxHeight - h)))
+            }
         }
     }
+    SideEffect { MenuHost.show(owner, menu) }
 }
 
 @Composable

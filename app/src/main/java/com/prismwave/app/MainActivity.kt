@@ -267,7 +267,13 @@ fun Main(s: AppState) {
         }
     }
     CompositionLocalProvider(LocalBackdrop provides backdrop, LocalReduceMotion provides s.reduceMotion) {
-        Box(Modifier.fillMaxSize().background(Night)) {
+        val rootLayer = rememberGraphicsLayer()
+        Box(Modifier.fillMaxSize().drawWithContent {
+            if (MenuHost.content != null) {
+                rootLayer.record { this@drawWithContent.drawContent() }
+                drawLayer(rootLayer)
+            } else drawContent()
+        }.background(Night)) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -359,7 +365,7 @@ fun Main(s: AppState) {
             LaunchedEffect(s.showPlayer) {
                 PlayerMorph.p.animateTo(
                     if (s.showPlayer) 1f else 0f,
-                    if (s.reduceMotion) tween(150) else androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 380f)
+                    if (s.reduceMotion) tween(150) else androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = if (s.showPlayer) 170f else 230f)
                 )
             }
             val morphOpen by remember { androidx.compose.runtime.derivedStateOf { PlayerMorph.p.value > 0.001f } }
@@ -424,6 +430,7 @@ fun Main(s: AppState) {
             BehaviorEffects(s)
             if (s.showLogin) LoginScreen(s)
         }
+        MenuOverlay(rootLayer)
     }
 }
 
