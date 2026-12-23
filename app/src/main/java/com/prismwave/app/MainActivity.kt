@@ -416,6 +416,7 @@ fun Main(s: AppState) {
                 }
             }
             }
+            CoverFlight(s)
             HoldCardHost(s)
             PagesHost(s)
             VideoWarmup(s)

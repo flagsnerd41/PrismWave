@@ -1190,17 +1190,11 @@ private fun PfAppearancePage(s: AppState) {
             s.saveSettings()
         }
         PfChoice(
-            Icons.Rounded.PlayArrow, "Player menu style", listOf("Liquid glass", "Blur", "Material You"), Dec9Prefs.menuStyle, a,
+            Icons.Rounded.PlayArrow, "Menu style", listOf("Liquid glass", "Blur", "Material You"), Dec9Prefs.menuStyle, a,
             "The menu that opens from the three dots in the player. Liquid glass looks best but can lag. Blur is lighter. Material You is solid colors from the song and the lightest"
         ) {
             Dec9Prefs.menuStyle = it
             Dec9Prefs.save()
-        }
-        PfChoice(
-            Icons.Rounded.PlayArrow, "Open animation", listOf("Expand from mini-player", "Cover flight"), OpenAnim.style, a,
-            "How the full player opens. Expand: it grows out of the mini player, like it shrinks back when you close it"
-        ) {
-            OpenAnim.set(navCtx, it)
         }
         PfChoice(
             Icons.Rounded.Speed, "Progress bar style", listOf("Squiggle", "Pill handle", "Waveform", "Glow line", "Thick pill"), SeekPrefs.style, a,

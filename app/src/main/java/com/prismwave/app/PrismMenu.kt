@@ -27,16 +27,16 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
-/** a drop that grows from one corner into the rounded card; only the draw layer changes, so it stays smooth */
-private class DropShape(val f: Float, val up: Boolean) : Shape {
+/** the button itself stretches into the card: width leads, height follows */
+private class MorphShape(val w0: Float, val h0: Float, val fw: Float, val fh: Float, val up: Boolean, val corner: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val start = 36f * density.density
-        val w = start + (size.width - start) * f
-        val h = start + (size.height - start) * f
+        val w = (w0 + (size.width - w0) * fw).coerceIn(1f, size.width)
+        val h = (h0 + (size.height - h0) * fh).coerceIn(1f, size.height)
         val top = if (up) size.height - h else 0f
         val half = minOf(w, h) / 2f
-        val r = half + (22f * density.density - half) * (f * f).coerceIn(0f, 1f)
+        val r = half + (corner * density.density - half) * fh.coerceIn(0f, 1f)
         return Outline.Rounded(RoundRect(size.width - w, top, size.width, top + h, CornerRadius(r)))
     }
 }
@@ -51,13 +51,20 @@ fun PrismMenu(
     onDismiss: () -> Unit
 ) {
     val p = remember { Animatable(0f) }
+    val q = remember { Animatable(0f) }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(open) {
         if (open) {
             shown = true
-            p.animateTo(1f, spring(dampingRatio = 0.76f, stiffness = 320f))
+            kotlinx.coroutines.coroutineScope {
+                launch { p.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = 420f)) }
+                launch { q.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 260f)) }
+            }
         } else if (shown) {
-            p.animateTo(0f, tween(190, easing = FastOutSlowInEasing))
+            kotlinx.coroutines.coroutineScope {
+                launch { p.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) }
+                launch { q.animateTo(0f, tween(200, easing = FastOutSlowInEasing)) }
+            }
             shown = false
         }
     }
@@ -76,20 +83,50 @@ fun PrismMenu(
         }
     }
     val maxH = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
-    val bg = lerp(Color(0xFF0E0A0B), tint, 0.22f).copy(alpha = 0.97f)
+    // 0 = Liquid glass, 1 = Blur, 2 = Material You
+    val style = Dec9Prefs.menuStyle
+    val corner = if (style == 2) 16f else 34f
+    val scheme = ThemeState.scheme ?: remember(tint) { ThemeState.make(tint, 2) }
     Popup(popupPositionProvider = place, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+        // real blur of what is behind the menu (Android 12+, only if the phone allows it)
+        val view = androidx.compose.ui.platform.LocalView.current
+        var blurred by remember { mutableStateOf(false) }
+        DisposableEffect(style) {
+            val root = view.rootView
+            val lp = root.layoutParams as? android.view.WindowManager.LayoutParams
+            val wm = root.context.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager
+            if (Build.VERSION.SDK_INT >= 31 && lp != null && !Opts.lite && style != 2 && wm.isCrossWindowBlurEnabled) {
+                lp.flags = lp.flags or android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                lp.blurBehindRadius = if (style == 1) 70 else 18
+                wm.updateViewLayout(root, lp)
+                blurred = true
+            }
+            onDispose { }
+        }
+        val dark = lerp(Color(0xFF0E0A0B), tint, 0.24f)
+        val bg = when {
+            style == 2 -> scheme.surfaceContainerHigh
+            !blurred -> dark.copy(alpha = 0.97f)
+            style == 1 -> dark.copy(alpha = 0.6f)
+            else -> dark.copy(alpha = 0.82f)
+        }
+        val rim = when (style) {
+            0 -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.18f)))
+            1 -> SolidColor(Color.White.copy(alpha = 0.08f))
+            else -> SolidColor(Color.Transparent)
+        }
         Box(
             Modifier
-                .width(250.dp)
+                .width(272.dp)
                 .heightIn(max = maxH)
                 .graphicsLayer {
                     val f = p.value.coerceIn(0f, 1f)
-                    shape = DropShape(f, up)
+                    shape = MorphShape(anchor?.width ?: 44f, anchor?.height ?: 44f, p.value.coerceAtLeast(0f), q.value.coerceAtLeast(0f), up, corner)
                     clip = true
-                    alpha = (f * 4f).coerceAtMost(1f)
+                    alpha = (f * 8f).coerceAtMost(1f)
                 }
                 .background(bg)
-                .border(0.6.dp, Color.White.copy(alpha = 0.08f), androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                .border(1.dp, rim, androidx.compose.foundation.shape.RoundedCornerShape(corner.dp))
         ) {
             Column(
                 Modifier
@@ -114,9 +151,9 @@ fun PrismMenu(
                                 Modifier.weight(1f).clickable { q.run() }.padding(vertical = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                if (q.icon != null) Icon(q.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                if (q.icon != null) Icon(q.icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
                                 Spacer(Modifier.height(4.dp))
-                                Text(q.label, color = Color.White, fontSize = 11.sp, maxLines = 1)
+                                Text(q.label, color = Color.White, fontSize = 13.sp, maxLines = 1)
                             }
                         }
                     }
@@ -129,11 +166,11 @@ fun PrismMenu(
                     ) {
                         val lead = item.leading
                         if (lead != null) lead()
-                        else if (item.icon != null) Icon(item.icon, null, tint = Color.White, modifier = Modifier.size(19.dp))
+                        else if (item.icon != null) Icon(item.icon, null, tint = Color.White, modifier = Modifier.size(23.dp))
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(item.label, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (item.sub != null) Text(item.sub, color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.label, color = Color.White, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (item.sub != null) Text(item.sub, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (item.checked == true) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
                     }

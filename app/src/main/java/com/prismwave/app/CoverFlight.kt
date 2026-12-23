@@ -150,7 +150,7 @@ fun CoverFlight(s: AppState) {
     var tSize by remember { mutableStateOf(22f) }
     SideEffect { FlightGeo.style = s.playerStyle }
     LaunchedEffect(s.showPlayer) {
-        val on = !s.reduceMotion && OpenAnim.style != 0
+        val on = !s.reduceMotion
         if (s.showPlayer) {
             val tap = TapCover.rect
             TapCover.rect = null

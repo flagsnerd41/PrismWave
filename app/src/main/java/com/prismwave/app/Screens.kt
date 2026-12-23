@@ -619,7 +619,7 @@ fun LibraryScreen(s: AppState) {
         label = "library"
     ) { p ->
         when {
-            p.startsWith("pl:") -> PlaylistScreen2(s, p.removePrefix("pl:"))
+            p.startsWith("pl:") -> PlaylistScreen3(s, p.removePrefix("pl:"))
             p.startsWith("lib:") -> SongListScreen(s, p.removePrefix("lib:"))
             else -> LibraryMain(s)
         }
