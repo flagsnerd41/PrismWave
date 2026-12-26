@@ -6,12 +6,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.cos
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
@@ -55,9 +57,13 @@ private fun coverPalette(px: IntArray): List<Color> {
     }
 }
 
-/** tiny = the small strip under the mini player, otherwise the big glow behind the player controls. */
+/**
+ * Each color blob is drawn once into its own layer. Every frame only moves, scales or fades those layers,
+ * so nothing is redrawn or recomposed and it can run at the full refresh rate.
+ */
 @Composable
-fun CoverAura(s: AppState, song: Song, modifier: Modifier = Modifier, tiny: Boolean = false) {
+fun CoverAura(s: AppState, song: Song, modifier: Modifier = Modifier, mini: Boolean = false) {
+    if (!(if (mini) GlowPrefs.mini else GlowPrefs.on)) return
     val ctx = LocalContext.current
     var pal by remember { mutableStateOf(paletteCache.get(song.id) ?: listOf(song.color)) }
     LaunchedEffect(song.id) {
@@ -79,56 +85,95 @@ fun CoverAura(s: AppState, song: Song, modifier: Modifier = Modifier, tiny: Bool
         } catch (e: Exception) {
         }
     }
-    val c0 by animateColorAsState(pal[0], tween(900), label = "aura0")
-    val c1 by animateColorAsState(pal[1 % pal.size], tween(900), label = "aura1")
-    val c2 by animateColorAsState(pal[2 % pal.size], tween(900), label = "aura2")
-    val c3 by animateColorAsState(pal[3 % pal.size], tween(900), label = "aura3")
 
-    // moves only while music plays, about 30 times a second
-    var time by remember { mutableStateOf(0f) }
+    // only read inside graphicsLayer blocks
+    val time = remember { mutableStateOf(0f) }
     val moving = s.playing && !s.batterySaver && !s.reduceMotion && !Opts.lite
     LaunchedEffect(moving) {
         if (!moving) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
             val now = withFrameNanos { it }
-            if (now - last >= 32_000_000L) {
-                time += (now - last) / 1_000_000_000f
-                last = now
-            }
+            val rate = when (GlowPrefs.speed) { 0 -> 0.5f; 2 -> 2.2f; else -> 1.1f }
+            time.value += (now - last) / 1_000_000_000f * rate
+            last = now
         }
     }
+    val style = GlowPrefs.style
 
-    Box(
-        modifier.drawWithCache {
-            val w = size.width
-            val h = size.height
-            val r = (w * if (tiny) 0.24f else 0.62f).coerceAtLeast(1f)
-            val alpha = if (tiny) 0.85f else 0.60f
-            val brushes = listOf(c0, c1, c2, c3).map {
-                Brush.radialGradient(
-                    0f to it.copy(alpha = alpha),
-                    0.5f to it.copy(alpha = alpha * 0.45f),
-                    1f to Color.Transparent,
-                    center = Offset.Zero,
-                    radius = r
+    Layout(
+        modifier = modifier.clipToBounds(),
+        content = {
+            for (i in 0..3) {
+                val c by animateColorAsState(pal[i % pal.size], tween(900), label = "aura")
+                Box(
+                    Modifier
+                        .graphicsLayer {
+                            val t = time.value
+                            val p = t * (0.8f + i * 0.17f) + i * 1.7f
+                            // box is 2r wide, the parent size is what the layout below reports
+                            val pw = GlowSize.w(mini)
+                            val ph = GlowSize.h(mini)
+                            val x: Float
+                            val y: Float
+                            var k = 1f
+                            when (style) {
+                                1 -> { // Breathe: stays in place, swells and fades
+                                    x = pw * (0.14f + 0.24f * i)
+                                    y = ph * (if (mini) 0.5f else 0.72f + 0.08f * (i % 2))
+                                    val b = sin(t * 1.8f + i * 1.6f)
+                                    k = 1f + 0.35f * b
+                                    alpha = 0.75f + 0.25f * b
+                                }
+                                2 -> { // Orbit: the colors circle around each other
+                                    val a = t * 0.9f + i * 1.5708f
+                                    x = pw * (0.5f + 0.36f * cos(a))
+                                    y = ph * (if (mini) 0.5f + 0.45f * sin(a) else 0.78f + 0.14f * sin(a))
+                                }
+                                else -> { // Aurora: free drifting
+                                    x = pw * (floatArrayOf(0.2f, 0.8f, 0.35f, 0.7f)[i] + 0.28f * sin(p))
+                                    y = ph * (if (mini) 0.5f + 0.4f * sin(p * 1.4f)
+                                        else floatArrayOf(0.70f, 0.73f, 0.92f, 0.90f)[i] + 0.09f * sin(p * 1.3f))
+                                }
+                            }
+                            translationX = x - size.width / 2f
+                            translationY = y - size.height / 2f
+                            scaleX = k
+                            scaleY = k
+                        }
+                        .drawBehind {
+                            val r = size.minDimension / 2f
+                            val a = if (mini) 0.8f else 0.6f
+                            drawCircle(
+                                Brush.radialGradient(
+                                    0f to c.copy(alpha = a),
+                                    0.5f to c.copy(alpha = a * 0.45f),
+                                    1f to Color.Transparent,
+                                    center = center, radius = r
+                                ),
+                                r
+                            )
+                        }
                 )
             }
-            val xs = floatArrayOf(0.18f, 0.80f, 0.35f, 0.70f)
-            val ys = floatArrayOf(0.70f, 0.73f, 0.92f, 0.90f)
-            onDrawBehind {
-                val t = time
-                brushes.forEachIndexed { i, b ->
-                    val speed = 0.45f + i * 0.11f
-                    val x = w * (xs[i] + 0.17f * sin(t * speed + i * 1.7f))
-                    val y = if (tiny) h else h * (ys[i] + 0.06f * sin(t * speed * 1.3f + i * 2.9f))
-                    translate(x, y) {
-                        scale(1f, if (tiny) 0.26f else 1f, Offset.Zero) {
-                            drawCircle(b, r, Offset.Zero)
-                        }
-                    }
-                }
-            }
         }
-    )
+    ) { ms, cons ->
+        val w = cons.maxWidth
+        val h = cons.maxHeight
+        GlowSize.set(mini, w.toFloat(), h.toFloat())
+        val d = (w * if (mini) 0.55f else 1.24f).toInt().coerceAtLeast(1)
+        val blobs = ms.map { it.measure(Constraints.fixed(d, d)) }
+        layout(w, h) { blobs.forEach { it.place(0, 0) } }
+    }
+}
+
+private object GlowSize {
+    private val v = FloatArray(4)
+    fun set(mini: Boolean, w: Float, h: Float) {
+        val o = if (mini) 2 else 0
+        v[o] = w
+        v[o + 1] = h
+    }
+    fun w(mini: Boolean) = v[if (mini) 2 else 0]
+    fun h(mini: Boolean) = v[if (mini) 3 else 1]
 }

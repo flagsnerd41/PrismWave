@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -154,6 +155,9 @@ fun Modifier.miniDismissFx(): Modifier {
     )
     return this.graphicsLayer {
         translationY = y
+        val k = 1f - (y / 520f).coerceIn(0f, 1f) * 0.18f
+        scaleX = k
+        scaleY = k
         alpha = (1f - y / 380f).coerceIn(0f, 1f)
     }
 }
@@ -222,14 +226,27 @@ fun DockSwitcher(s: AppState) {
  */
 @Composable
 private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: Boolean) {
-    val c by animateFloatAsState(
+    // the animated values are read in layout and layer blocks only, so frames do not recompose the dock
+    val fold = animateFloatAsState(
         if (folded) 1f else 0f,
-        if (s.reduceMotion) tween(150) else spring(dampingRatio = 0.82f, stiffness = 260f),
+        if (s.reduceMotion) tween(150) else spring(dampingRatio = 0.78f, stiffness = 220f, visibilityThreshold = 0.001f),
         label = "fold"
     )
-    val cc = c.coerceIn(0f, 1f)
-    val mv by animateFloatAsState(if (showMini) 1f else 0f, tween(260, easing = FastOutSlowInEasing), label = "miniVis")
-    val nv by animateFloatAsState(if (showNav) 1f else 0f, tween(260, easing = FastOutSlowInEasing), label = "navVis")
+    val miniVis = animateFloatAsState(
+        if (showMini) 1f else 0f,
+        if (s.reduceMotion) tween(150) else spring(dampingRatio = 0.85f, stiffness = 300f, visibilityThreshold = 0.001f),
+        label = "miniVis"
+    )
+    val navVis = animateFloatAsState(if (showNav) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "navVis")
+    fun cc() = fold.value.coerceIn(0f, 1f)
+    fun smooth(a: Float, b: Float, x: Float): Float {
+        val k = ((x - a) / (b - a)).coerceIn(0f, 1f)
+        return k * k * (3f - 2f * k)
+    }
+    val fullIn by remember { derivedStateOf { miniVis.value > 0.01f && fold.value < 0.99f } }
+    val slimIn by remember { derivedStateOf { miniVis.value > 0.01f && fold.value > 0.01f } }
+    val navIn by remember { derivedStateOf { navVis.value > 0.01f && fold.value < 0.98f } }
+    val searchIn by remember { derivedStateOf { fold.value > 0.02f } }
     var hMini by remember { mutableStateOf(0) }
     var hNav by remember { mutableStateOf(0) }
     val song = s.current
@@ -238,17 +255,25 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
         modifier = Modifier.fillMaxWidth(),
         content = {
             // 0: mini player slot
-            Box(Modifier.graphicsLayer { alpha = mv }, contentAlignment = Alignment.Center) {
-                if (mv > 0.01f && cc < 0.98f) {
+            Box(
+                Modifier.graphicsLayer {
+                    val v = miniVis.value
+                    alpha = v.coerceIn(0f, 1f)
+                    scaleX = 0.9f + 0.1f * v
+                    scaleY = 0.9f + 0.1f * v
+                    translationY = (1f - v) * 40.dp.toPx()
+                },
+                contentAlignment = Alignment.Center) {
+                if (fullIn) {
                     Box(
                         Modifier
                             .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
-                            .onSizeChanged { if (cc < 0.02f && mv > 0.99f && it.height > hMini) hMini = it.height else if (hMini == 0) hMini = it.height }
-                            .graphicsLayer { alpha = (1f - cc * 2.2f).coerceIn(0f, 1f) }
+                            .onSizeChanged { if (cc() < 0.02f && miniVis.value > 0.99f && it.height > hMini) hMini = it.height else if (hMini == 0) hMini = it.height }
+                            .graphicsLayer { alpha = 1f - smooth(0.05f, 0.65f, cc()) }
                     ) { Box(Modifier.miniDismissFx()) { MiniPlayerHold(s) } }
                 }
-                if (mv > 0.01f && cc > 0.02f && song != null) {
-                    Box(Modifier.graphicsLayer { alpha = ((cc - 0.25f) / 0.5f).coerceIn(0f, 1f) }) {
+                if (slimIn && song != null) {
+                    Box(Modifier.graphicsLayer { alpha = smooth(0.2f, 0.8f, cc()) }) {
                         Box(Modifier.miniDismissFx()) { SlimMini(s, song, fg) }
                     }
                 }
@@ -256,29 +281,31 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
             // 1: nav
             Box(
                 Modifier
-                    .onSizeChanged { if (cc < 0.02f && nv > 0.99f) hNav = it.height }
+                    .onSizeChanged { if (cc() < 0.02f && navVis.value > 0.99f) hNav = it.height }
                     .graphicsLayer {
-                        alpha = (1f - cc * 3f).coerceIn(0f, 1f) * nv
-                        val k = 1f - 0.04f * cc
+                        val c = cc()
+                        alpha = (1f - smooth(0f, 0.5f, c)) * navVis.value
+                        translationY = c * 24.dp.toPx()
+                        val k = 1f - 0.08f * c
                         scaleX = k
                         scaleY = k
                         transformOrigin = TransformOrigin(0.5f, 1f)
                     }
-            ) { if (nv > 0.01f && cc < 0.98f) DockNav(s) }
-            // 2: tiny cover glow along the bottom of the long mini player
-            Box(Modifier.graphicsLayer { alpha = cc * mv }) {
-                if (cc > 0.02f && song != null) CoverAura(s, song, Modifier.fillMaxSize(), tiny = true)
-            }
+            ) { if (navIn) DockNav(s) }
             // 3: small round Search button above the mini player
             Box(
                 Modifier.graphicsLayer {
-                    val a = ((cc - 0.04f) / 0.3f).coerceIn(0f, 1f)
+                    val c = fold.value
+                    val a = smooth(0.15f, 0.7f, c)
                     alpha = a
-                    scaleX = 0.6f + 0.4f * a
-                    scaleY = 0.6f + 0.4f * a
+                    // the spring overshoot gives the button a small bounce as it lands
+                    val k = 0.4f + 0.6f * a + (c - 1f).coerceAtLeast(0f) * 2f
+                    scaleX = k
+                    scaleY = k
+                    translationY = (1f - a) * 40.dp.toPx()
                 }
             ) {
-                if (cc > 0.02f) {
+                if (searchIn) {
                     DockSurface(s, Modifier.fillMaxSize(), 32.dp) {
                         Box(
                             Modifier.fillMaxSize().softClick {
@@ -296,6 +323,9 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
         }
     ) { ms, cons ->
         val w = cons.maxWidth
+        val cc = cc()
+        val mv = miniVis.value.coerceIn(0f, 1f)
+        val nv = navVis.value.coerceIn(0f, 1f)
         val bar = 64.dp.roundToPx()
         val small = 50.dp.roundToPx()
         val g8 = 8.dp.roundToPx()
@@ -309,10 +339,8 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
         val h = top + slotH + gapE + navH
         val mini = ms[0].measure(Constraints.fixed(w, slotH))
         val nav = ms[1].measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = Constraints.Infinity))
-        val glow = ms[2].measure(Constraints.fixed(w, slotH))
-        val search = ms[3].measure(Constraints.fixed(small, small))
+        val search = ms[2].measure(Constraints.fixed(small, small))
         layout(w, h) {
-            glow.placeRelative(0, top)
             mini.placeRelative(0, top)
             nav.placeRelative(0, top + slotH + gapE)
             search.placeRelative(w - small, 0)
@@ -340,6 +368,7 @@ private fun SlimMini(s: AppState, song: Song, fg: Color) {
             .miniVertical(s),
         32.dp
     ) {
+        CoverAura(s, song, Modifier.fillMaxSize().clip(RoundedCornerShape(32.dp)), mini = true)
         Row(
             Modifier.fillMaxSize().padding(start = 9.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically

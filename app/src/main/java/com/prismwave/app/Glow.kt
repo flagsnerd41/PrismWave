@@ -34,6 +34,11 @@ object GlowPrefs {
 
     // 0 = slow, 1 = normal, 2 = fast
     var speed by mutableStateOf(1)
+
+    var mini by mutableStateOf(true)
+
+    // 0 = aurora, 1 = breathe, 2 = orbit
+    var style by mutableStateOf(0)
     private var p: SharedPreferences? = null
 
     fun init(ctx: Context) {
@@ -43,10 +48,12 @@ object GlowPrefs {
         on = sp.getBoolean("on", true)
         intensity = sp.getInt("intensity", 2).coerceIn(0, 2)
         speed = sp.getInt("speed", 1).coerceIn(0, 2)
+        mini = sp.getBoolean("mini", true)
+        style = sp.getInt("style", 0).coerceIn(0, 2)
     }
 
     fun save() {
-        p?.edit()?.putBoolean("on", on)?.putInt("intensity", intensity)?.putInt("speed", speed)?.apply()
+        p?.edit()?.putBoolean("on", on)?.putInt("intensity", intensity)?.putInt("speed", speed)?.putBoolean("mini", mini)?.putInt("style", style)?.apply()
     }
 }
 

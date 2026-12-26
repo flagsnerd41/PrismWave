@@ -1211,6 +1211,28 @@ private fun PfAppearancePage(s: AppState) {
         PfSwitch(Icons.Rounded.AutoAwesome, "Glow behind controls", "Soft cover-colored blur behind the progress bar and icons", ControlGlow.on, a) {
             ControlGlow.set(navCtx, it)
         }
+        PfSwitch(Icons.Rounded.AutoAwesome, "Moving glow in player", "Live cover colors behind the controls", GlowPrefs.on, a) {
+            GlowPrefs.on = it
+            GlowPrefs.save()
+        }
+        PfSwitch(Icons.Rounded.AutoAwesome, "Moving glow in mini player", "Live cover colors inside the mini player", GlowPrefs.mini, a) {
+            GlowPrefs.mini = it
+            GlowPrefs.save()
+        }
+        PfChoice(
+            Icons.Rounded.AutoAwesome, "Glow style", listOf("Aurora", "Breathe", "Orbit"), GlowPrefs.style, a,
+            "Aurora drifts freely. Breathe swells and fades in place. Orbit circles the colors around."
+        ) {
+            GlowPrefs.style = it
+            GlowPrefs.save()
+        }
+        PfChoice(
+            Icons.Rounded.Speed, "Glow speed", listOf("Slow", "Normal", "Fast"), GlowPrefs.speed, a,
+            "How fast both glows move"
+        ) {
+            GlowPrefs.speed = it
+            GlowPrefs.save()
+        }
         PfSlider(
             Icons.Rounded.AutoAwesome, "Immersive blur",
             if (ImmersivePrefs.blur < 1f) "Off: the backdrop is sharp" else ImmersivePrefs.blur.toInt().toString() + " dp",

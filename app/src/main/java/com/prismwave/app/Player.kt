@@ -357,7 +357,7 @@ fun MiniPlayer(s: AppState) {
             32.dp
         ) {
             Box(Modifier.fillMaxWidth()) {
-                Box(Modifier.matchParentSize().graphicsLayer { alpha = 0.5f }.glowBehind(art, s.playing, s.batterySaver, 0f))
+                CoverAura(s, song, Modifier.matchParentSize().clip(RoundedCornerShape(32.dp)), mini = true)
                 Row(
                     Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -763,7 +763,9 @@ private fun TitleRow(
                         PlayerTitle.rect = it.boundsInRoot()
                         PlayerTitle.sizeSp = titleSize.value
                     }
+                    .edgeFade()
                     .basicMarquee()
+                    .padding(horizontal = 14.dp)
             )
             val artistTint = if (IconStyle.apple) appleSoft(rememberArtColor(song), 0.8f) else null
             Text(
@@ -772,7 +774,7 @@ private fun TitleRow(
                 fontSize = artistSize,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.songSwitch(song.id, 70).basicMarquee()
+                modifier = Modifier.songSwitch(song.id, 70).edgeFade().basicMarquee().padding(horizontal = 14.dp)
             )
         }
         val liked = s.isLiked(song)
@@ -987,7 +989,7 @@ private fun ImmersiveBody(
     }
     val frostLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val frostBackdrop = remember { Backdrop(frostLayer).also { it.radius = 160f } }
-    val frostOn = FrostPrefs.controls && !Opts.lite && android.os.Build.VERSION.SDK_INT >= 31
+    val frostOn = FrostPrefs.controls && !GlowPrefs.on && !Opts.lite && android.os.Build.VERSION.SDK_INT >= 31
     BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
         val stageHeight = maxHeight * 0.60f
         Box(
@@ -1006,7 +1008,8 @@ private fun ImmersiveBody(
             VideoStage(s, song, Modifier.fillMaxSize().blur(backBlur), low = true)
         } else {
             androidx.compose.animation.Crossfade(song, animationSpec = tween(if (soft) 1100 else 0), label = "iback") { sg ->
-                Cover(sg, Modifier.fillMaxSize().blur(backBlur), 0.dp, 160.sp, quality = 600)
+                if (ImmersivePrefs.blur >= 16f) BakedBlurCover(sg, ImmersivePrefs.blur, Modifier.fillMaxSize())
+                else Cover(sg, Modifier.fillMaxSize().blur(backBlur), 0.dp, 160.sp, quality = 600)
             }
         }
         Box(
