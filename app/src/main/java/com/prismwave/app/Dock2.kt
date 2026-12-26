@@ -74,7 +74,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Home scroll state for the dock: scrolling down folds the dock into [Home] [mini pill] [Search]. */
+/** Home scroll state for the dock: scrolling down folds the dock into a long mini player with a small Search circle above it. */
 object DockCollapse {
     var collapsed by mutableStateOf(false)
     var toTop: (() -> Unit)? = null
@@ -265,30 +265,17 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
                         transformOrigin = TransformOrigin(0.5f, 1f)
                     }
             ) { if (nv > 0.01f && cc < 0.98f) DockNav(s) }
-            // 2: round Home button
-            Box(
-                Modifier.graphicsLayer {
-                    val a = ((cc - 0.04f) / 0.3f).coerceIn(0f, 1f)
-                    alpha = a
-                }
-            ) {
-                if (cc > 0.02f) {
-                    DockSurface(s, Modifier.fillMaxSize(), 32.dp) {
-                        Box(
-                            Modifier.fillMaxSize().softClick {
-                                DockCollapse.collapsed = false
-                                DockCollapse.toTop?.invoke()
-                            },
-                            contentAlignment = Alignment.Center
-                        ) { PrismNavIcon(0, true, if (Dec9Prefs.m3()) fg else s.accent, 30.dp) }
-                    }
-                }
+            // 2: tiny cover glow along the bottom of the long mini player
+            Box(Modifier.graphicsLayer { alpha = cc * mv }) {
+                if (cc > 0.02f && song != null) CoverAura(s, song, Modifier.fillMaxSize(), tiny = true)
             }
-            // 3: round Search button
+            // 3: small round Search button above the mini player
             Box(
                 Modifier.graphicsLayer {
                     val a = ((cc - 0.04f) / 0.3f).coerceIn(0f, 1f)
                     alpha = a
+                    scaleX = 0.6f + 0.4f * a
+                    scaleY = 0.6f + 0.4f * a
                 }
             ) {
                 if (cc > 0.02f) {
@@ -302,36 +289,33 @@ private fun MorphDock(s: AppState, folded: Boolean, showMini: Boolean, showNav: 
                                 s.openPlaylist = null
                             },
                             contentAlignment = Alignment.Center
-                        ) { PrismNavIcon(3, false, fg, 30.dp) }
+                        ) { PrismNavIcon(3, false, fg, 24.dp) }
                     }
                 }
             }
         }
     ) { ms, cons ->
         val w = cons.maxWidth
-        val circle = 64.dp.roundToPx()
+        val bar = 64.dp.roundToPx()
+        val small = 50.dp.roundToPx()
         val g8 = 8.dp.roundToPx()
         val gap = NavPrefs.gap().roundToPx()
         val hm = if (hMini > 0) hMini else 80.dp.roundToPx()
         val hn = if (hNav > 0) hNav else 68.dp.roundToPx()
-        val slotH = ((hm + (circle - hm) * cc) * mv).roundToInt().coerceAtLeast(0)
-        val foldW = (w - 2 * (circle + g8)).coerceAtLeast(0)
-        val slotW = (w + (foldW - w) * cc).roundToInt().coerceAtLeast(0)
+        val slotH = ((hm + (bar - hm) * cc) * mv).roundToInt().coerceAtLeast(0)
         val navH = (hn * nv * (1f - cc)).roundToInt()
         val gapE = (gap * mv * nv * (1f - cc)).roundToInt()
-        val h = slotH + gapE + navH
-        val mini = ms[0].measure(Constraints.fixed(slotW, slotH))
+        val top = ((small + g8) * cc).roundToInt()
+        val h = top + slotH + gapE + navH
+        val mini = ms[0].measure(Constraints.fixed(w, slotH))
         val nav = ms[1].measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = Constraints.Infinity))
-        // the two round buttons are the nav bar splitting in two: they start as its halves and shrink into circles
-        val lw = (((w - g8) / 2f) + (circle - (w - g8) / 2f) * cc).roundToInt().coerceAtLeast(circle)
-        val lh = (hn + (circle - hn) * cc).roundToInt().coerceAtLeast(circle)
-        val left = ms[2].measure(Constraints.fixed(lw, lh))
-        val right = ms[3].measure(Constraints.fixed(lw, lh))
+        val glow = ms[2].measure(Constraints.fixed(w, slotH))
+        val search = ms[3].measure(Constraints.fixed(small, small))
         layout(w, h) {
-            mini.placeRelative(((circle + g8) * cc).roundToInt(), 0)
-            nav.placeRelative(0, slotH + gapE)
-            left.placeRelative(0, h - lh)
-            right.placeRelative(w - lw, h - lh)
+            glow.placeRelative(0, top)
+            mini.placeRelative(0, top)
+            nav.placeRelative(0, top + slotH + gapE)
+            search.placeRelative(w - small, 0)
         }
     }
 }

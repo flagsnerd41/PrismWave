@@ -1018,7 +1018,6 @@ private fun ImmersiveBody(
                 )
             )
         )
-        Box(Modifier.fillMaxSize().glowBehind(art, s.playing, s.batterySaver, 0.42f))
         // sharp cover stage on top, fading into the backdrop
         Box(
             Modifier
@@ -1073,6 +1072,8 @@ private fun ImmersiveBody(
             )
         }
         }
+        // outside the frosted layer, so the moving glow does not re-blur the whole screen each frame
+        CoverAura(s, song, Modifier.fillMaxSize())
         androidx.compose.runtime.CompositionLocalProvider(
             LocalBackdrop provides (if (frostOn) frostBackdrop else null),
             LocalPlayerFrost provides frostOn
