@@ -833,47 +833,9 @@ private fun LibraryMain(s: AppState) {
                 }
             }
         } else {
-            val pink = if (Rf.on) Rf.Magenta else Color(0xFFFF6B8A)
-            val gold = s.accent
-            val teal = if (Rf.on) Rf.Cyan else Color(0xFF4DB6AC)
-            val blue = if (Rf.on) Rf.Indigo else Color(0xFF7C9CFF)
-            val violet = if (Rf.on) Rf.Orchid else Color(0xFFB07CFF)
             item {
-                Row(
-                    Modifier.appear(0).fillMaxWidth().padding(horizontal = 20.dp).height(252.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    BentoTile(
-                        "Liked songs", s.liked.size.toString() + " tracks", Icons.Rounded.Favorite, pink,
-                        s.liked.toList(), Modifier.weight(1f).fillMaxHeight()
-                    ) { s.libraryOpen = "Liked songs" }
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BentoTile(
-                            "Offline", DownloadStore.songs.size.toString() + " downloaded", Icons.Rounded.Download, gold,
-                            DownloadStore.songs.toList(), Modifier.weight(1f).fillMaxWidth()
-                        ) { s.libraryOpen = "Offline" }
-                        BentoTile(
-                            "Cached", "Instant playback", Icons.Rounded.Sync, teal,
-                            remember(s.current?.id) { s.cachedSongs().take(4) }, Modifier.weight(1f).fillMaxWidth()
-                        ) { s.libraryOpen = "Cached" }
-                    }
-                }
-            }
-            item {
-                Row(
-                    Modifier.appear(1).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(132.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LocalFilesAuto()
-                    BentoTile(
-                        "Local files", if (LocalFiles.songs.isEmpty()) "On device" else LocalFiles.songs.size.toString() + " songs", Icons.Rounded.Folder, blue,
-                        LocalFiles.songs.take(4), Modifier.weight(1f).fillMaxHeight()
-                    ) { s.libraryOpen = "Local Files" }
-                    BentoTile(
-                        "My top 50", "All time", Icons.Rounded.TrendingUp, violet,
-                        top, Modifier.weight(1f).fillMaxHeight()
-                    ) { s.libraryOpen = "My top 50" }
-                }
+                LocalFilesAuto()
+                LibraryHub(s)
             }
             if (s.history.isNotEmpty()) {
                 item {
@@ -905,63 +867,7 @@ private fun LibraryMain(s: AppState) {
 }
 
 @Composable
-fun SongListScreen(s: AppState, title: String) {
-    val songs = when (title) {
-        "Liked songs" -> s.liked.toList()
-        "History" -> s.history.toList()
-        "My top 50" -> s.topPlayed()
-        "Offline" -> DownloadStore.songs.toList()
-        "Cached" -> s.cachedSongs()
-        "Local Files" -> LocalFiles.songs.toList()
-        else -> emptyList()
-    }
-    LazyColumn(contentPadding = PaddingValues(top = statusTop(), bottom = 220.dp)) {
-        item {
-            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundBtn(Icons.Rounded.ArrowBack, 0.9f, { s.libraryOpen = null })
-                Spacer(Modifier.width(14.dp))
-                Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        if (title == "Local Files") {
-            item { LocalFilesBar() }
-        }
-        if (songs.isEmpty()) {
-            item {
-                Text(
-                    when (title) {
-                        "Local Files" -> "No music found yet. Tap Scan to look for songs on this phone. Anything under 1 minute is ignored."
-                        "Liked songs" -> "No liked songs yet. Open a song's menu and tap Like."
-                        "Offline" -> "No downloads yet. Open a song's menu and tap Download."
-                        "History", "My top 50" -> "Play something first"
-                        "Cached" -> "Songs you play are kept here for instant, offline playback."
-                        else -> "Coming in a later wave"
-                    },
-                    color = TextDim,
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
-            }
-        }
-        if (songs.isNotEmpty()) {
-            item {
-                Row(
-                    Modifier
-                        .padding(horizontal = 20.dp, vertical = 6.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(s.accent)
-                        .clickable { s.play(songs[0], songs) }
-                        .padding(horizontal = 22.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Play all", color = Color.Black, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-        items(songs) { SongRow(it, s, songs) }
-    }
-}
+fun SongListScreen(s: AppState, title: String) = LibraryPage(s, title)
 
 // ------------------------------------------------------------ playlist page
 
