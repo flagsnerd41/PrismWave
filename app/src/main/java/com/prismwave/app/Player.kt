@@ -392,17 +392,17 @@ fun MiniPlayer(s: AppState) {
                         }
                     }
                     Box(
-                        Modifier.bounceClick { s.toggle() }.size(46.dp).clip(CircleShape),
+                        Modifier.bounceClick { s.toggle() }.size(46.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.95f)),
                         contentAlignment = Alignment.Center
                     ) {
                         if (s.loading) {
-                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+                            CircularProgressIndicator(color = Night, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
                         } else {
-                            MiniIcon(if (s.playing) 1 else 0, Color.White, Modifier.size(28.dp).glassBleed())
+                            AnimPlayIcon(s.playing, Night, 24.dp)
                         }
                     }
                     Box(Modifier.bounceClick { MiniFx.next++; s.next() }.size(48.dp), contentAlignment = Alignment.Center) {
-                        MiniIcon(2, Color.White, Modifier.size(28.dp).glassBleed())
+                        AnimSkipIcon(true, Color.White, 28.dp)
                     }
                 }
                 val frac = (s.position / song.seconds.coerceAtLeast(1)).coerceIn(0f, 1f)

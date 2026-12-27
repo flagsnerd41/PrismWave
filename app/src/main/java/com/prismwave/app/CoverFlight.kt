@@ -159,7 +159,6 @@ private fun flightRect(): FloatArray {
 // so it opens, closes and follows a dragging finger in one smooth move (no timers, no fade, no pop at the end).
 @Composable
 fun CoverFlight(s: AppState) {
-    var tSize by remember { mutableStateOf(22f) }
     SideEffect { FlightGeo.style = s.playerStyle }
     LaunchedEffect(s.showPlayer) {
         val on = !s.reduceMotion
@@ -168,16 +167,8 @@ fun CoverFlight(s: AppState) {
             TapCover.rect = null
             FlightGeo.startRect = tap
             FlightGeo.startRadius = if (tap != null) TapCover.radius else -1f
-            FlightState.titleOn = on && tap == null && !MiniStyle.pill
+            FlightState.titleOn = false // only the cover flies
             FlightState.allowed = on
-            if (FlightState.titleOn) {
-                var tries = 0
-                while (PlayerTitle.rect == null && tries < 10) {
-                    delay(16)
-                    tries++
-                }
-                tSize = PlayerTitle.sizeSp
-            }
         } else {
             FlightGeo.startRect = null
             FlightGeo.startRadius = -1f
@@ -228,33 +219,6 @@ fun CoverFlight(s: AppState) {
                 }
         ) {
             Cover(song, Modifier.fillMaxSize(), 0.dp, 20.sp, quality = 400, fixedSize = true)
-        }
-        if (FlightState.titleOn) {
-            Text(
-                song.title,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = tSize.sp,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.graphicsLayer {
-                    val ta = MiniTitle.rect
-                    val tb = PlayerTitle.rect
-                    if (ta == null || tb == null || !FlightState.running) {
-                        alpha = 0f
-                    } else {
-                        // laid out once at the final size, then only scaled + moved on the GPU
-                        val v = PlayerMorph.p.value.coerceIn(0f, 1f)
-                        alpha = 1f
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        val sc = (17f + (tSize - 17f) * v) / tSize
-                        scaleX = sc
-                        scaleY = sc
-                        translationX = ta.left + (tb.left - ta.left) * v
-                        translationY = ta.top + (tb.top - ta.top) * v
-                    }
-                }
-            )
         }
     }
 }
