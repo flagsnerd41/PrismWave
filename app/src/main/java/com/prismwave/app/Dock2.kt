@@ -377,7 +377,7 @@ private fun SlimMini(s: AppState, song: Song, fg: Color) {
                 song,
                 Modifier
                     .size(46.dp)
-                    .onGloballyPositioned { MiniCover.rect = it.boundsInRoot() }
+                    .onGloballyPositioned { MiniCover.rect = it.boundsInRoot(); MiniCover.radius = 23f }
                     .graphicsLayer { alpha = if (FlightState.busy) 0f else 1f },
                 23.dp,
                 16.sp
@@ -397,10 +397,7 @@ private fun SlimMini(s: AppState, song: Song, fg: Color) {
                 if (s.loading) {
                     CircularProgressIndicator(color = fg, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
                 } else {
-                    Icon(
-                        if (s.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = null, tint = fg, modifier = Modifier.size(32.dp)
-                    )
+                    MiniIcon(if (s.playing) 1 else 0, fg, Modifier.size(28.dp).glassBleed())
                 }
             }
         }

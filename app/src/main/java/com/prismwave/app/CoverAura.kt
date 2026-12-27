@@ -1,5 +1,14 @@
 package com.prismwave.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.layout.Spacer
 import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -95,85 +104,80 @@ fun CoverAura(s: AppState, song: Song, modifier: Modifier = Modifier, mini: Bool
         while (true) {
             val now = withFrameNanos { it }
             val rate = when (GlowPrefs.speed) { 0 -> 0.5f; 2 -> 2.2f; else -> 1.1f }
+            if (now - last < 30_000_000L) continue // slow light: 30 updates a second is enough
             time.value += (now - last) / 1_000_000_000f * rate
             last = now
         }
     }
     val style = GlowPrefs.style
+    val c0 by animateColorAsState(pal[0], tween(900), label = "a0")
+    val c1 by animateColorAsState(pal[1 % pal.size], tween(900), label = "a1")
+    val c2 by animateColorAsState(pal[2 % pal.size], tween(900), label = "a2")
+    val c3 by animateColorAsState(pal[3 % pal.size], tween(900), label = "a3")
 
-    Layout(
-        modifier = modifier.clipToBounds(),
-        content = {
-            for (i in 0..3) {
-                val c by animateColorAsState(pal[i % pal.size], tween(900), label = "aura")
-                Box(
-                    Modifier
-                        .graphicsLayer {
-                            val t = time.value
+    // drawn at 1/8 size in its own layer, then stretched: 64x fewer pixels, looks the same because it is all soft light
+    Box(modifier.clipToBounds()) {
+        Spacer(
+            Modifier
+                .layout { m, cons ->
+                    val w = cons.maxWidth
+                    val h = cons.maxHeight
+                    val sw = (w / 8).coerceAtLeast(1)
+                    val sh = (h / 8).coerceAtLeast(1)
+                    val p = m.measure(Constraints.fixed(sw, sh))
+                    layout(w, h) {
+                        p.placeWithLayer(0, 0) {
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            scaleX = w.toFloat() / sw
+                            scaleY = h.toFloat() / sh
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                    }
+                }
+                .drawWithCache {
+                    val pw = size.width
+                    val ph = size.height
+                    val r = (pw * (if (mini) 0.55f else 1.24f) / 2f).coerceAtLeast(1f)
+                    val al = if (mini) 0.8f else 0.6f
+                    val brushes = listOf(c0, c1, c2, c3).map { c ->
+                        Brush.radialGradient(
+                            0f to c.copy(alpha = al), 0.5f to c.copy(alpha = al * 0.45f), 1f to Color.Transparent,
+                            center = Offset.Zero, radius = r
+                        )
+                    }
+                    onDrawBehind {
+                        val t = time.value
+                        for (i in 0..3) {
                             val p = t * (0.8f + i * 0.17f) + i * 1.7f
-                            // box is 2r wide, the parent size is what the layout below reports
-                            val pw = GlowSize.w(mini)
-                            val ph = GlowSize.h(mini)
-                            val x: Float
-                            val y: Float
+                            var x = 0f
+                            var y = 0f
                             var k = 1f
+                            var fade = 1f
                             when (style) {
-                                1 -> { // Breathe: stays in place, swells and fades
+                                1 -> {
                                     x = pw * (0.14f + 0.24f * i)
                                     y = ph * (if (mini) 0.5f else 0.72f + 0.08f * (i % 2))
                                     val b = sin(t * 1.8f + i * 1.6f)
                                     k = 1f + 0.35f * b
-                                    alpha = 0.75f + 0.25f * b
+                                    fade = 0.75f + 0.25f * b
                                 }
-                                2 -> { // Orbit: the colors circle around each other
-                                    val a = t * 0.9f + i * 1.5708f
-                                    x = pw * (0.5f + 0.36f * cos(a))
-                                    y = ph * (if (mini) 0.5f + 0.45f * sin(a) else 0.78f + 0.14f * sin(a))
+                                2 -> {
+                                    val an = t * 0.9f + i * 1.5708f
+                                    x = pw * (0.5f + 0.36f * cos(an))
+                                    y = ph * (if (mini) 0.5f + 0.45f * sin(an) else 0.78f + 0.14f * sin(an))
                                 }
-                                else -> { // Aurora: free drifting
+                                else -> {
                                     x = pw * (floatArrayOf(0.2f, 0.8f, 0.35f, 0.7f)[i] + 0.28f * sin(p))
                                     y = ph * (if (mini) 0.5f + 0.4f * sin(p * 1.4f)
                                         else floatArrayOf(0.70f, 0.73f, 0.92f, 0.90f)[i] + 0.09f * sin(p * 1.3f))
                                 }
                             }
-                            translationX = x - size.width / 2f
-                            translationY = y - size.height / 2f
-                            scaleX = k
-                            scaleY = k
+                            translate(x, y) {
+                                scale(k, k, Offset.Zero) { drawCircle(brushes[i], r, Offset.Zero, alpha = fade) }
+                            }
                         }
-                        .drawBehind {
-                            val r = size.minDimension / 2f
-                            val a = if (mini) 0.8f else 0.6f
-                            drawCircle(
-                                Brush.radialGradient(
-                                    0f to c.copy(alpha = a),
-                                    0.5f to c.copy(alpha = a * 0.45f),
-                                    1f to Color.Transparent,
-                                    center = center, radius = r
-                                ),
-                                r
-                            )
-                        }
-                )
-            }
-        }
-    ) { ms, cons ->
-        val w = cons.maxWidth
-        val h = cons.maxHeight
-        GlowSize.set(mini, w.toFloat(), h.toFloat())
-        val d = (w * if (mini) 0.55f else 1.24f).toInt().coerceAtLeast(1)
-        val blobs = ms.map { it.measure(Constraints.fixed(d, d)) }
-        layout(w, h) { blobs.forEach { it.place(0, 0) } }
+                    }
+                }
+        )
     }
-}
-
-private object GlowSize {
-    private val v = FloatArray(4)
-    fun set(mini: Boolean, w: Float, h: Float) {
-        val o = if (mini) 2 else 0
-        v[o] = w
-        v[o + 1] = h
-    }
-    fun w(mini: Boolean) = v[if (mini) 2 else 0]
-    fun h(mini: Boolean) = v[if (mini) 3 else 1]
 }

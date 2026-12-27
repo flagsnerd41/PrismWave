@@ -362,7 +362,7 @@ fun MiniPlayer(s: AppState) {
                     Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Cover(song, Modifier.size(54.dp).onGloballyPositioned { MiniCover.rect = it.boundsInRoot() }.graphicsLayer { alpha = if (FlightState.busy) 0f else 1f }, 15.dp, 20.sp)
+                    Cover(song, Modifier.size(54.dp).onGloballyPositioned { MiniCover.rect = it.boundsInRoot(); MiniCover.radius = 15f }.graphicsLayer { alpha = if (FlightState.busy) 0f else 1f }, 15.dp, 20.sp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         AnimatedContent(
@@ -392,17 +392,17 @@ fun MiniPlayer(s: AppState) {
                         }
                     }
                     Box(
-                        Modifier.bounceClick { s.toggle() }.size(46.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.95f)),
+                        Modifier.bounceClick { s.toggle() }.size(46.dp).clip(CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         if (s.loading) {
-                            CircularProgressIndicator(color = Night, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
                         } else {
-                            AnimPlayIcon(s.playing, Night, 24.dp)
+                            MiniIcon(if (s.playing) 1 else 0, Color.White, Modifier.size(28.dp).glassBleed())
                         }
                     }
                     Box(Modifier.bounceClick { MiniFx.next++; s.next() }.size(48.dp), contentAlignment = Alignment.Center) {
-                        AnimSkipIcon(true, Color.White, 28.dp)
+                        MiniIcon(2, Color.White, Modifier.size(28.dp).glassBleed())
                     }
                 }
                 val frac = (s.position / song.seconds.coerceAtLeast(1)).coerceIn(0f, 1f)
