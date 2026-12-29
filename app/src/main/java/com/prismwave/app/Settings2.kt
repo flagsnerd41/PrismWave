@@ -73,6 +73,8 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -769,6 +771,56 @@ private fun PfStatsPage2(s: AppState) {
 
 private class PfItem(val key: String, val title: String, val sub: String, val icon: ImageVector)
 
+// every setting and the page it lives on, for the search box
+private val PfSearchIndex = listOf(
+    "appearance" to listOf("Material You", "Colors from song artwork", "Palette style", "Theme", "Player design style", "Menu style", "Progress bar style", "Icon style", "Glow behind controls", "Moving glow in player", "Moving glow in mini player", "Glow style", "Glow speed", "Immersive blur", "Bar glass", "Icon overlap", "Icon blur", "Navigation style", "Menu bar darkness", "Upload a font", "Blur on bars", "Blur strength", "Bar tint", "Gradient mini player", "Pill mini player", "Blur under status bar", "Status bar blur", "Status bar darkness", "Sky glow on Home", "String lights", "Christmas theme", "Header logo", "Low-end optimization", "Reduce motion", "Lite mode", "Battery saver"),
+    "player" to listOf("Preload next songs", "Offline mode", "Headphone smarts", "Fade in and out", "Fade between songs", "Volume slider in the player", "Volume in the menu", "Always on display", "Video quality", "Sleep timer"),
+    "transitions" to listOf("AutoMix: smart mix point", "Crossfade", "Audio blur-out", "Cover blur-out", "8D audio", "Live video backdrop"),
+    "lyrics" to listOf("Lyrics text size", "Center lyrics", "Text glow", "Text blur", "Lyrics background"),
+    "content" to listOf("Recently played", "Speed dial", "Forgotten favorites", "Chill and Workout"),
+    "behavior" to listOf("Haptic feedback", "Bounce on tap", "Buzz on new song", "Keep screen on", "Shake to skip", "Refresh Home every 10 minutes"),
+    "integration" to listOf("Discord status", "Last.fm scrobbling", "Libre.fm scrobbling", "ListenBrainz scrobbling"),
+    "storage" to listOf("Cache size limit", "Clear cache"),
+    "backup" to listOf("Back up", "Restore"),
+    "account" to listOf("Sign in", "Auto sync with account", "Import playlists now", "Log out"),
+    "about" to listOf("Check for updates", "Join Telegram", "Report a problem"),
+    "stats" to listOf("Top songs", "Top artists"),
+    "changelog" to listOf("What's new")
+)
+
+@Composable
+private fun PfSearchBox(query: String, accent: Color, onChange: (String) -> Unit) {
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(CardBg)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f)) {
+            if (query.isEmpty()) Text("Search settings", color = TextDim, fontSize = 17.sp)
+            androidx.compose.foundation.text.BasicTextField(
+                value = query,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 17.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (query.isNotEmpty()) {
+            Icon(
+                Icons.Rounded.Close, contentDescription = "Clear", tint = Color.White,
+                modifier = Modifier.size(22.dp).clickable { onChange("") }
+            )
+        }
+    }
+}
+
 @Composable
 private fun PfMainGroup(items: List<PfItem>, accent: Color, base: Int, onOpen: (String) -> Unit) {
     Column(
@@ -897,7 +949,9 @@ fun SettingsScreen(s: AppState) {
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) s.importFrom(uri) }
     var page by remember { mutableStateOf<String?>(SettingsNav.take()) }
+    var query by remember { mutableStateOf("") }
     BackHandler(enabled = page != null) { page = null }
+    BackHandler(enabled = page == null && query.isNotEmpty()) { query = "" }
     val acc = s.accent
     val titles = mapOf(
         "account" to "Account",
@@ -968,7 +1022,17 @@ fun SettingsScreen(s: AppState) {
                     .verticalScroll(mainScroll)
                     .padding(bottom = 220.dp)
             ) {
-                if (pg == null) {
+                if (pg == null) PfSearchBox(query, acc) { query = it }
+                if (pg == null && query.isNotBlank()) {
+                    val q = query.trim()
+                    val hits = PfSearchIndex.flatMap { (key, names) ->
+                        val section = titles[key] ?: "Settings"
+                        names.filter { it.contains(q, true) || section.contains(q, true) }
+                            .map { PfItem(key, it, "In " + section, Icons.Rounded.Settings) }
+                    }
+                    if (hits.isEmpty()) PfIntro("No setting matches that.")
+                    else PfMainGroup(hits, acc, 0) { page = it }
+                } else if (pg == null) {
                     PfProfileCard(s) { page = "account" }
                     PfLabel("Essentials", acc)
                     PfEssentials(s) { page = it }

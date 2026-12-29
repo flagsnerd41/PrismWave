@@ -134,6 +134,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -499,7 +500,10 @@ private fun TimeLabels(s: AppState, total: Float) {
     Row(
         Modifier
             .fillMaxWidth()
-            .softPill(RoundedCornerShape(16.dp), glassArt)
+            .then(
+                if (LocalChipArt.current != null) Modifier.blurChip(RoundedCornerShape(16.dp))
+                else Modifier.softPill(RoundedCornerShape(16.dp), glassArt)
+            )
             .padding(horizontal = 12.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -774,7 +778,8 @@ private fun TitleRow(
                 fontSize = artistSize,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.songSwitch(song.id, 70).edgeFade().basicMarquee().padding(horizontal = 14.dp)
+                modifier = Modifier.songSwitch(song.id, 70).blurChip(RoundedCornerShape(50)).edgeFade().basicMarquee()
+                    .padding(horizontal = 14.dp, vertical = 2.dp)
             )
         }
         val liked = s.isLiked(song)
@@ -978,6 +983,7 @@ private fun ImmersiveBody(
     val bottom by animateColorAsState(lerp(artRaw, Color.Black, 0.55f), tween(if (soft) 1600 else 0), label = "ibot")
     val backBlur = ImmersivePrefs.blur.dp
     val total = song.seconds.coerceAtLeast(1).toFloat()
+    val chipArt = rememberBakedBlur(song, 40f)?.asImageBitmap()
     val stageFade = remember {
         Brush.verticalGradient(
             0f to Color.Black,
@@ -1074,12 +1080,15 @@ private fun ImmersiveBody(
                 )
             )
         }
+        // colorful fading blur between the cover and the controls
+        if (!VideoSync.showVideo(song)) CoverBlurBand(song, this@BoxWithConstraints.maxHeight * 0.76f)
         }
         // outside the frosted layer, so the moving glow does not re-blur the whole screen each frame
         CoverAura(s, song, Modifier.fillMaxSize())
         androidx.compose.runtime.CompositionLocalProvider(
             LocalBackdrop provides (if (frostOn) frostBackdrop else null),
-            LocalPlayerFrost provides frostOn
+            LocalPlayerFrost provides frostOn,
+            LocalChipArt provides chipArt
         ) {
         Column(
             Modifier
@@ -1098,7 +1107,11 @@ private fun ImmersiveBody(
                     color = Color.White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(top = 18.dp).clickable { s.showPlayer = false }
+                    modifier = Modifier
+                        .padding(top = 14.dp)
+                        .blurChip(RoundedCornerShape(50))
+                        .clickable { s.showPlayer = false }
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
             Spacer(Modifier.weight(1f))

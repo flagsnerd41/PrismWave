@@ -5,6 +5,7 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -47,7 +48,7 @@ private fun boxBlur(px: IntArray, radius: Int) {
 }
 
 @Composable
-fun BakedBlurCover(song: Song, blurDp: Float, modifier: Modifier) {
+fun rememberBakedBlur(song: Song, blurDp: Float): Bitmap? {
     val ctx = LocalContext.current
     val radius = (blurDp / 5f).toInt().coerceIn(2, 12)
     val key = song.id + ":" + radius
@@ -67,6 +68,11 @@ fun BakedBlurCover(song: Song, blurDp: Float, modifier: Modifier) {
         } catch (e: Exception) {
         }
     }
-    val b = bmp
-    if (b != null) Image(b.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop, filterQuality = FilterQuality.Low)
+    return bmp
+}
+
+@Composable
+fun BakedBlurCover(song: Song, blurDp: Float, modifier: Modifier, filter: ColorFilter? = null) {
+    val b = rememberBakedBlur(song, blurDp)
+    if (b != null) Image(b.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop, filterQuality = FilterQuality.Low, colorFilter = filter)
 }
