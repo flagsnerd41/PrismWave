@@ -494,31 +494,30 @@ private fun TimeLabels(s: AppState, total: Float) {
         AppleTimeLabels(s, total, s.current?.let { rememberArtColor(it) } ?: Color.White)
         return
     }
+    val solid = LocalChipArt.current != null
     val pos = s.position.coerceIn(0f, total)
     val badge = s.current?.let { StreamMeta.byUrl[it.url] }
     val glassArt = s.current?.let { rememberArtColor(it) } ?: Color.White
     Row(
         Modifier
             .fillMaxWidth()
-            .then(
-                if (LocalChipArt.current != null) Modifier.blurChip(RoundedCornerShape(16.dp))
-                else Modifier.softPill(RoundedCornerShape(16.dp), glassArt)
-            )
+            .softPill(RoundedCornerShape(16.dp), glassArt)
+            .blurText()
             .padding(horizontal = 12.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(fmt(pos.toInt()), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        Text(fmt(pos.toInt()), color = Color.White.copy(alpha = if (solid) 0.9f else 0.6f), fontSize = 13.sp)
         if (badge != null) {
             Text(
                 badge,
-                color = Color.White.copy(alpha = 0.8f),
+                color = Color.White.copy(alpha = if (solid) 1f else 0.8f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
         }
-        Text("-" + fmt((total - pos).toInt()), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        Text("-" + fmt((total - pos).toInt()), color = Color.White.copy(alpha = if (solid) 0.9f else 0.6f), fontSize = 13.sp)
     }
 }
 
@@ -774,12 +773,11 @@ private fun TitleRow(
             val artistTint = if (IconStyle.apple) appleSoft(rememberArtColor(song), 0.8f) else null
             Text(
                 if (s.status.isNotEmpty()) s.status else song.artist,
-                color = artistTint ?: Color.White.copy(alpha = 0.65f),
+                color = if (LocalChipArt.current != null) Color.White else artistTint ?: Color.White.copy(alpha = 0.65f),
                 fontSize = artistSize,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.songSwitch(song.id, 70).blurChip(RoundedCornerShape(50)).edgeFade().basicMarquee()
-                    .padding(horizontal = 14.dp, vertical = 2.dp)
+                modifier = Modifier.songSwitch(song.id, 70).blurText().edgeFade().basicMarquee().padding(horizontal = 14.dp)
             )
         }
         val liked = s.isLiked(song)
@@ -1081,7 +1079,10 @@ private fun ImmersiveBody(
             )
         }
         // colorful fading blur between the cover and the controls
-        if (!VideoSync.showVideo(song)) CoverBlurBand(song, this@BoxWithConstraints.maxHeight * 0.76f)
+        if (!VideoSync.showVideo(song)) {
+            CoverBlurBand(song, this@BoxWithConstraints.maxHeight * 0.76f)
+            CoverBlurTop(song, stageHeight)
+        }
         }
         // outside the frosted layer, so the moving glow does not re-blur the whole screen each frame
         CoverAura(s, song, Modifier.fillMaxSize())
@@ -1108,10 +1109,9 @@ private fun ImmersiveBody(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
-                        .padding(top = 14.dp)
-                        .blurChip(RoundedCornerShape(50))
+                        .padding(top = 18.dp)
+                        .blurText()
                         .clickable { s.showPlayer = false }
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
             Spacer(Modifier.weight(1f))

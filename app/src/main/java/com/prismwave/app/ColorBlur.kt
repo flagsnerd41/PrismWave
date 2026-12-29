@@ -1,12 +1,9 @@
 package com.prismwave.app
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.*
@@ -24,8 +21,8 @@ val LocalChipArt = compositionLocalOf<ImageBitmap?> { null }
 /** Makes the blurred cover richer, so the blur never looks grey. */
 val RichColors: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.9f) })
 
-/** A pill that shows the blurred cover colors behind it, like a little window of colored glass. */
-fun Modifier.blurChip(shape: Shape): Modifier = composed {
+/** Fills the letters themselves with the blurred cover colors behind them (lifted a bit so they stay readable). */
+fun Modifier.blurText(): Modifier = composed {
     val art = LocalChipArt.current ?: return@composed this
     val root = LocalView.current
     var x by remember { mutableStateOf(0f) }
@@ -36,18 +33,46 @@ fun Modifier.blurChip(shape: Shape): Modifier = composed {
             x = p.x
             y = p.y
         }
-        .clip(shape)
-        .drawBehind {
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            // same crop as the full screen blurred backdrop, so the colors line up
+            val side = maxOf(root.width, root.height)
             drawImage(
                 art,
-                dstOffset = IntOffset(-x.toInt(), -y.toInt()),
-                dstSize = IntSize(root.width, root.height),
+                dstOffset = IntOffset(((root.width - side) / 2 - x).toInt(), -y.toInt()),
+                dstSize = IntSize(side, side),
                 colorFilter = RichColors,
+                blendMode = BlendMode.SrcIn,
                 filterQuality = FilterQuality.Low
             )
-            drawRect(Color.Black.copy(alpha = 0.22f))
+            drawRect(Color.White.copy(alpha = 0.48f), blendMode = BlendMode.SrcAtop)
         }
-        .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
+}
+
+/** A colorful blur across the whole top edge, both corners, fading out downwards. */
+@Composable
+fun CoverBlurTop(song: Song, height: Dp) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(height)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Black,
+                        0.10f to Color.Black.copy(alpha = 0.92f),
+                        0.18f to Color.Black.copy(alpha = 0.50f),
+                        0.28f to Color.Transparent
+                    ),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+    ) {
+        BakedBlurCover(song, 40f, Modifier.fillMaxSize(), RichColors)
+    }
 }
 
 /** A soft colorful band that fades in over the bottom of the cover and fades out again. */
