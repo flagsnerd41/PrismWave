@@ -1,80 +1,148 @@
 package com.prismwave.app
 
-import android.graphics.RenderEffect
-import android.graphics.RuntimeShader
-import android.os.Build
-import androidx.annotation.RequiresApi
+import android.content.Context
+import android.graphics.Bitmap
+import android.util.LruCache
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.drawable.toBitmap
+import coil.imageLoader
+import coil.request.ImageRequest
+import coil.request.SuccessResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-// one direction of a gaussian blur whose strength changes with height
-private const val SHADER = """
-uniform shader content;
-uniform float2 size;
-uniform float2 dir;
-uniform float maxR;
+object PlayerBlurPrefs {
+    var progressive by mutableStateOf(true)
+        private set
+    var top by mutableStateOf(true)
+        private set
+    private var loaded = false
 
-half4 main(float2 p) {
-    float y = p.y / size.y;
-    float top = 1.0 - smoothstep(0.05, 0.30, y);
-    float bottom = smoothstep(0.66, 0.98, y);
-    float r = maxR * max(top, bottom);
-    if (r < 0.6) return content.eval(p);
-    float n = fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
-    half4 sum = half4(0.0);
-    float total = 0.0;
-    for (int i = -12; i <= 12; i++) {
-        float f = (float(i) + n) / 12.0;
-        float w = exp(-3.0 * f * f);
-        sum += content.eval(clamp(p + dir * (f * r), float2(0.5), size - float2(0.5))) * w;
-        total += w;
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("player_blur", Context.MODE_PRIVATE)
+
+    fun init(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        progressive = prefs(ctx).getBoolean("progressive", true)
+        top = prefs(ctx).getBoolean("top", true)
     }
-    return sum / total;
+
+    fun changeProgressive(ctx: Context, on: Boolean) {
+        progressive = on
+        prefs(ctx).edit().putBoolean("progressive", on).apply()
+    }
+
+    fun changeTop(ctx: Context, on: Boolean) {
+        top = on
+        prefs(ctx).edit().putBoolean("top", on).apply()
+    }
 }
-"""
 
-@RequiresApi(33)
-private class BlurPasses {
-    private val across = RuntimeShader(SHADER)
-    private val down = RuntimeShader(SHADER)
-    private var key = ""
-    private var effect: androidx.compose.ui.graphics.RenderEffect? = null
+// a soft and a strong copy of each cover, blurred once per song so nothing is blurred while drawing
+private val levels = LruCache<String, Pair<Bitmap, Bitmap>>(6)
 
-    fun get(w: Float, h: Float, r: Float): androidx.compose.ui.graphics.RenderEffect? {
-        val k = "$w:$h:$r"
-        if (k != key) {
-            key = k
-            for (sh in listOf(across, down)) {
-                sh.setFloatUniform("size", w, h)
-                sh.setFloatUniform("maxR", r)
+private fun blurred(src: Bitmap, radius: Int): Bitmap {
+    val w = src.width
+    val h = src.height
+    val a = IntArray(w * h)
+    val b = IntArray(w * h)
+    src.getPixels(a, 0, w, 0, 0, w, h)
+    // sliding window box blur, three rounds looks like a gaussian
+    fun pass(from: IntArray, to: IntArray, lines: Int, len: Int, lineStep: Int, step: Int) {
+        val d = radius * 2 + 1
+        for (n in 0 until lines) {
+            val start = n * lineStep
+            var r = 0
+            var g = 0
+            var bl = 0
+            fun add(i: Int, sign: Int) {
+                val c = from[start + i.coerceIn(0, len - 1) * step]
+                r += sign * (c shr 16 and 255)
+                g += sign * (c shr 8 and 255)
+                bl += sign * (c and 255)
             }
-            across.setFloatUniform("dir", 1f, 0f)
-            down.setFloatUniform("dir", 0f, 1f)
-            effect = RenderEffect.createChainEffect(
-                RenderEffect.createRuntimeShaderEffect(down, "content"),
-                RenderEffect.createRuntimeShaderEffect(across, "content")
-            ).asComposeRenderEffect()
+            for (k in -radius..radius) add(k, 1)
+            for (i in 0 until len) {
+                to[start + i * step] = (255 shl 24) or ((r / d) shl 16) or ((g / d) shl 8) or (bl / d)
+                add(i + radius + 1, 1)
+                add(i - radius, -1)
+            }
         }
-        return effect
     }
+    repeat(3) {
+        pass(a, b, h, w, w, 1)
+        pass(b, a, w, h, 1, w)
+    }
+    return Bitmap.createBitmap(a, w, h, Bitmap.Config.ARGB_8888)
 }
 
-val hasProgressiveBlur: Boolean get() = Build.VERSION.SDK_INT >= 33
+@Composable
+private fun rememberLevels(song: Song): Pair<Bitmap, Bitmap>? {
+    val ctx = LocalContext.current
+    var out by remember(song.id) { mutableStateOf(levels.get(song.id)) }
+    LaunchedEffect(song.id) {
+        if (out != null) return@LaunchedEffect
+        val t = song.thumb ?: return@LaunchedEffect
+        try {
+            val req = ImageRequest.Builder(ctx).data(artUrl(t, 600)).allowHardware(false).size(600).build()
+            val src = (ctx.imageLoader.execute(req) as? SuccessResult)?.drawable?.toBitmap() ?: return@LaunchedEffect
+            out = withContext(Dispatchers.Default) {
+                val k = 400f / maxOf(src.width, src.height)
+                val small = Bitmap.createScaledBitmap(src, (src.width * k).toInt().coerceAtLeast(1), (src.height * k).toInt().coerceAtLeast(1), true)
+                Pair(blurred(small, 4), blurred(small, 11)).also { levels.put(song.id, it) }
+            }
+        } catch (e: Exception) {
+        }
+    }
+    return out
+}
 
-/** Real blur of what is drawn: sharp in the middle, smoothly stronger toward the top and bottom edges. */
-fun Modifier.progressiveBlur(): Modifier = composed {
-    if (Build.VERSION.SDK_INT < 33) return@composed this
-    val radius = with(LocalDensity.current) { 30.dp.toPx() }
-    val passes = remember { BlurPasses() }
-    this.graphicsLayer {
-        if (size.width > 0f && size.height > 0f) {
-            clip = true
-            renderEffect = passes.get(size.width, size.height, radius)
+@Composable
+private fun MaskedBlur(bitmap: Bitmap, stops: List<Pair<Float, Float>>) {
+    val brush = remember(stops) {
+        Brush.verticalGradient(*stops.map { it.first to Color.Black.copy(alpha = it.second) }.toTypedArray())
+    }
+    Image(
+        bitmap.asImageBitmap(), null,
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(brush = brush, blendMode = BlendMode.DstIn)
+            },
+        contentScale = ContentScale.Crop
+    )
+}
+
+/** Sharp in the middle, smoothly more blurred toward the top and/or bottom of the cover. */
+@Composable
+fun CoverProgressiveBlur(song: Song, top: Boolean, bottom: Boolean, modifier: Modifier) {
+    if (!top && !bottom) return
+    Crossfade(song, modifier, animationSpec = tween(700), label = "pblur") { sg ->
+        val pair = rememberLevels(sg)
+        if (pair != null) {
+            Box(Modifier.fillMaxSize()) {
+                MaskedBlur(
+                    pair.first,
+                    (if (top) listOf(0f to 1f, 0.12f to 1f, 0.23f to 0f) else listOf(0f to 0f)) +
+                        (if (bottom) listOf(0.64f to 0f, 0.80f to 1f, 1f to 1f) else listOf(1f to 0f))
+                )
+                MaskedBlur(
+                    pair.second,
+                    (if (top) listOf(0f to 1f, 0.06f to 1f, 0.15f to 0f) else listOf(0f to 0f)) +
+                        (if (bottom) listOf(0.78f to 0f, 0.95f to 1f, 1f to 1f) else listOf(1f to 0f))
+                )
+            }
         }
     }
 }

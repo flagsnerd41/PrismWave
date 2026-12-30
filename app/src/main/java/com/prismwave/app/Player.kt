@@ -981,6 +981,7 @@ private fun ImmersiveBody(
     val bottom by animateColorAsState(lerp(artRaw, Color.Black, 0.55f), tween(if (soft) 1600 else 0), label = "ibot")
     val backBlur = ImmersivePrefs.blur.dp
     val total = song.seconds.coerceAtLeast(1).toFloat()
+    PlayerBlurPrefs.init(androidx.compose.ui.platform.LocalContext.current.applicationContext)
     val chipArt = rememberBakedBlur(song, 40f)?.asImageBitmap()
     val stageFade = remember {
         Brush.verticalGradient(
@@ -1040,7 +1041,6 @@ private fun ImmersiveBody(
                             drawRect(brush = stageFade, blendMode = BlendMode.DstIn)
                         }
                 )
-                .then(if (VideoSync.showVideo(song) || Opts.lite) Modifier else Modifier.progressiveBlur())
         ) {
             if (VideoSync.showVideo(song)) {
                 VideoStage(s, song, Modifier.fillMaxSize())
@@ -1069,6 +1069,7 @@ private fun ImmersiveBody(
                 )
             } else {
                 TransitionCover(s, song, Modifier.fillMaxSize(), 0.dp, 160.sp, 1200)
+                if (!Opts.lite) CoverProgressiveBlur(song, PlayerBlurPrefs.top, PlayerBlurPrefs.progressive, Modifier.fillMaxSize())
             }
             Box(
                 Modifier.fillMaxSize().background(
@@ -1078,11 +1079,6 @@ private fun ImmersiveBody(
                     )
                 )
             )
-        }
-        // colorful fading blur between the cover and the controls
-        if (!hasProgressiveBlur && !VideoSync.showVideo(song)) {
-            CoverBlurBand(song, this@BoxWithConstraints.maxHeight * 0.76f)
-            CoverBlurTop(song, stageHeight)
         }
         }
         // outside the frosted layer, so the moving glow does not re-blur the whole screen each frame

@@ -773,7 +773,7 @@ private class PfItem(val key: String, val title: String, val sub: String, val ic
 
 // every setting and the page it lives on, for the search box
 private val PfSearchIndex = listOf(
-    "appearance" to listOf("Material You", "Colors from song artwork", "Palette style", "Theme", "Player design style", "Menu style", "Progress bar style", "Icon style", "Glow behind controls", "Moving glow in player", "Moving glow in mini player", "Glow style", "Glow speed", "Immersive blur", "Bar glass", "Icon overlap", "Icon blur", "Navigation style", "Menu bar darkness", "Upload a font", "Blur on bars", "Blur strength", "Bar tint", "Gradient mini player", "Pill mini player", "Blur under status bar", "Status bar blur", "Status bar darkness", "Sky glow on Home", "String lights", "Christmas theme", "Header logo", "Low-end optimization", "Reduce motion", "Lite mode", "Battery saver"),
+    "appearance" to listOf("Material You", "Colors from song artwork", "Palette style", "Theme", "Player design style", "Menu style", "Progress bar style", "Icon style", "Glow behind controls", "Progressive blur", "Blur on top", "Moving glow in player", "Moving glow in mini player", "Glow style", "Glow speed", "Immersive blur", "Bar glass", "Icon overlap", "Icon blur", "Navigation style", "Menu bar darkness", "Upload a font", "Blur on bars", "Blur strength", "Bar tint", "Gradient mini player", "Pill mini player", "Blur under status bar", "Status bar blur", "Status bar darkness", "Sky glow on Home", "String lights", "Christmas theme", "Header logo", "Low-end optimization", "Reduce motion", "Lite mode", "Battery saver"),
     "player" to listOf("Preload next songs", "Offline mode", "Headphone smarts", "Fade in and out", "Fade between songs", "Volume slider in the player", "Volume in the menu", "Always on display", "Video quality", "Sleep timer"),
     "transitions" to listOf("AutoMix: smart mix point", "Crossfade", "Audio blur-out", "Cover blur-out", "8D audio", "Live video backdrop"),
     "lyrics" to listOf("Lyrics text size", "Center lyrics", "Text glow", "Text blur", "Lyrics background"),
@@ -1274,6 +1274,14 @@ private fun PfAppearancePage(s: AppState) {
         }
         PfSwitch(Icons.Rounded.AutoAwesome, "Glow behind controls", "Soft cover-colored blur behind the progress bar and icons", ControlGlow.on, a) {
             ControlGlow.set(navCtx, it)
+        }
+        val blurCtx = LocalContext.current
+        PlayerBlurPrefs.init(blurCtx.applicationContext)
+        PfSwitch(Icons.Rounded.AutoAwesome, "Progressive blur", "Blur that grows toward the bottom of the cover", PlayerBlurPrefs.progressive, a) {
+            PlayerBlurPrefs.changeProgressive(blurCtx, it)
+        }
+        PfSwitch(Icons.Rounded.AutoAwesome, "Blur on top", "Blur across the top of the player", PlayerBlurPrefs.top, a) {
+            PlayerBlurPrefs.changeTop(blurCtx, it)
         }
         PfSwitch(Icons.Rounded.AutoAwesome, "Moving glow in player", "Live cover colors behind the controls", GlowPrefs.on, a) {
             GlowPrefs.on = it

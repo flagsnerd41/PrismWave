@@ -21,11 +21,13 @@ val LocalChipArt = compositionLocalOf<ImageBitmap?> { null }
 /** Makes the blurred cover richer, so the blur never looks grey. */
 val RichColors: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.9f) })
 
+// rich color, squeezed into a light range so bright covers do not turn the letters plain white
 private val TextColors: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply {
-    setToSaturation(2.1f)
-    this[0, 4] = 115f
-    this[1, 4] = 115f
-    this[2, 4] = 115f
+    setToSaturation(2.4f)
+    for (row in 0..2) {
+        for (col in 0..2) this[row, col] = this[row, col] * 0.6f
+        this[row, 4] = 100f
+    }
 })
 
 /** Fills the letters themselves with the blurred cover colors behind them (lifted a bit so they stay readable). */
@@ -54,54 +56,4 @@ fun Modifier.blurText(): Modifier = composed {
                 filterQuality = FilterQuality.Low
             )
         }
-}
-
-/** A colorful blur across the whole top edge, both corners, fading out downwards. */
-@Composable
-fun CoverBlurTop(song: Song, height: Dp) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(height)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to Color.Black,
-                        0.10f to Color.Black.copy(alpha = 0.92f),
-                        0.18f to Color.Black.copy(alpha = 0.50f),
-                        0.28f to Color.Transparent
-                    ),
-                    blendMode = BlendMode.DstIn
-                )
-            }
-    ) {
-        BakedBlurCover(song, 40f, Modifier.fillMaxSize(), RichColors)
-    }
-}
-
-/** A soft colorful band that fades in over the bottom of the cover and fades out again. */
-@Composable
-fun CoverBlurBand(song: Song, height: Dp) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(height)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.52f to Color.Transparent,
-                        0.68f to Color.Black.copy(alpha = 0.65f),
-                        0.78f to Color.Black.copy(alpha = 0.90f),
-                        1f to Color.Transparent
-                    ),
-                    blendMode = BlendMode.DstIn
-                )
-            }
-    ) {
-        BakedBlurCover(song, 40f, Modifier.fillMaxSize(), RichColors)
-    }
 }
