@@ -502,22 +502,22 @@ private fun TimeLabels(s: AppState, total: Float) {
         Modifier
             .fillMaxWidth()
             .softPill(RoundedCornerShape(16.dp), glassArt)
-            .blurText()
             .padding(horizontal = 12.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(fmt(pos.toInt()), color = Color.White.copy(alpha = if (solid) 0.9f else 0.6f), fontSize = 13.sp)
+        Text(fmt(pos.toInt()), color = Color.White.copy(alpha = if (solid) 1f else 0.6f), fontSize = 13.sp, modifier = Modifier.blurText())
         if (badge != null) {
             Text(
                 badge,
                 color = Color.White.copy(alpha = if (solid) 1f else 0.8f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                maxLines = 1,
+                modifier = Modifier.blurText()
             )
         }
-        Text("-" + fmt((total - pos).toInt()), color = Color.White.copy(alpha = if (solid) 0.9f else 0.6f), fontSize = 13.sp)
+        Text("-" + fmt((total - pos).toInt()), color = Color.White.copy(alpha = if (solid) 1f else 0.6f), fontSize = 13.sp, modifier = Modifier.blurText())
     }
 }
 
@@ -1040,6 +1040,7 @@ private fun ImmersiveBody(
                             drawRect(brush = stageFade, blendMode = BlendMode.DstIn)
                         }
                 )
+                .then(if (VideoSync.showVideo(song) || Opts.lite) Modifier else Modifier.progressiveBlur())
         ) {
             if (VideoSync.showVideo(song)) {
                 VideoStage(s, song, Modifier.fillMaxSize())
@@ -1079,7 +1080,7 @@ private fun ImmersiveBody(
             )
         }
         // colorful fading blur between the cover and the controls
-        if (!VideoSync.showVideo(song)) {
+        if (!hasProgressiveBlur && !VideoSync.showVideo(song)) {
             CoverBlurBand(song, this@BoxWithConstraints.maxHeight * 0.76f)
             CoverBlurTop(song, stageHeight)
         }

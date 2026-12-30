@@ -21,6 +21,13 @@ val LocalChipArt = compositionLocalOf<ImageBitmap?> { null }
 /** Makes the blurred cover richer, so the blur never looks grey. */
 val RichColors: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.9f) })
 
+private val TextColors: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply {
+    setToSaturation(2.1f)
+    this[0, 4] = 115f
+    this[1, 4] = 115f
+    this[2, 4] = 115f
+})
+
 /** Fills the letters themselves with the blurred cover colors behind them (lifted a bit so they stay readable). */
 fun Modifier.blurText(): Modifier = composed {
     val art = LocalChipArt.current ?: return@composed this
@@ -42,11 +49,10 @@ fun Modifier.blurText(): Modifier = composed {
                 art,
                 dstOffset = IntOffset(((root.width - side) / 2 - x).toInt(), -y.toInt()),
                 dstSize = IntSize(side, side),
-                colorFilter = RichColors,
+                colorFilter = TextColors,
                 blendMode = BlendMode.SrcIn,
                 filterQuality = FilterQuality.Low
             )
-            drawRect(Color.White.copy(alpha = 0.48f), blendMode = BlendMode.SrcAtop)
         }
 }
 
